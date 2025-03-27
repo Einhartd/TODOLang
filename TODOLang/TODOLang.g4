@@ -18,12 +18,17 @@ expr1: expr2
     | expr2 DIV expr2
   ;
 
-expr2: INT
-    | REAL
-    | ID
+expr2: type
+    | SUB type
     | TOINT expr2
     | TOREAL expr2
     | '(' expr0 ')'
+  ;
+
+
+type: INT
+    | REAL
+    | ID
   ;
 
 WRITE: 'TODOwrite' ;
