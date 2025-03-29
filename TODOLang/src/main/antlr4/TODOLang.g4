@@ -1,11 +1,11 @@
 grammar TODOLang;
 
-prog: ( stat? NEWLINE )*
+prog: ( stat? ';' )*
   ;
 
-stat: WRITE ID      
+stat: READ ID      
       | ID '=' expr0
-      | READ ID
+      | PRINT ID
   ;
 
 expr0: expr1
@@ -31,8 +31,8 @@ type: INT
     | ID
   ;
 
-WRITE: 'TODOwrite' ;
 READ: 'TODOread' ;
+PRINT: 'TODOprint' ;
 TOINT: '(TODOint)' ;
 TOREAL: '(TODOreal)' ;
 ID: ('a'..'z'|'A'..'Z')+ ;
