@@ -4,37 +4,7 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="a2a3e309-877f-4c7f-8224-bcd13aad546b" name="Changes" comment="">
-      <change afterPath="$PROJECT_DIR$/../.idea/.gitignore" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/../.idea/compiler.xml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/../.idea/encodings.xml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/../.idea/jarRepositories.xml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/../.idea/misc.xml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/../.idea/vcs.xml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/.gitignore" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/pom.xml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/main/java/LLVMActions.java" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/main/java/Main.java" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/main/resources/META-INF/maven/archetype.xml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/main/resources/archetype-resources/pom.xml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/main/resources/archetype-resources/src/main/java/App.java" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/main/resources/archetype-resources/src/test/java/AppTest.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/LLVMActions.java" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/LLVMGenerator.java" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/Main.java" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/TODOLang.g4" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/antlr4/TODOLang.g4" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/output/TODOLang.interp" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/output/TODOLang.tokens" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/output/TODOLangBaseListener.java" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/output/TODOLangLexer.interp" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/output/TODOLangLexer.java" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/output/TODOLangLexer.tokens" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/output/TODOLangListener.java" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/output/TODOLangParser.java" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/../tests_c/neg_num.c" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/../tests_c/neg_num.ll" beforeDir="false" />
-    </list>
+    <list default="true" id="a2a3e309-877f-4c7f-8224-bcd13aad546b" name="Changes" comment="" />
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -101,11 +71,22 @@
       <option name="number" value="Default" />
       <option name="presentableId" value="Default" />
       <updated>1743256149305</updated>
-      <workItem from="1743256150394" duration="1777000" />
+      <workItem from="1743256150394" duration="1939000" />
     </task>
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
+  </component>
+  <component name="Vcs.Log.Tabs.Properties">
+    <option name="TAB_STATES">
+      <map>
+        <entry key="MAIN">
+          <value>
+            <State />
+          </value>
+        </entry>
+      </map>
+    </option>
   </component>
 </project>
