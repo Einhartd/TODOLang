@@ -37,4 +37,4 @@ build/
 ### Mac OS ###
 .DS_Store
 
-echo ".idea/" >> .gitignore
+echo ".idea/" >> .gitignore.idea/
