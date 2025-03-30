@@ -1,47 +1,104 @@
 grammar TODOLang;
 
-prog: ( stat? ';' )*
-  ;
+// Parser
 
-stat: READ ID      
-      | ID '=' expr0
-      | PRINT ID
-  ;
+program
+    : statement* EOF
+    ;
 
-expr0: expr1
-    | expr1 ADD expr1   
-    | expr1 SUB expr1     
-  ;
+statement
+    : expression
+    | declaration
+    | assignment
+    | printStatement
+    | readStatement
+    ;
 
-expr1: expr2
-    | expr2 MULT expr2
-    | expr2 DIV expr2
-  ;
+printStatement
+    : PRINT (expression | ID) ';'
+    ;
 
-expr2: type
-    | SUB type
-    | TOINT expr2
-    | TOREAL expr2
-    | '(' expr0 ')'
-  ;
+readStatement
+    : READ ID ';'
+    ;
+
+assignment
+    : ID '=' expression ';'
+    ;
+
+declaration
+    : type ID ('=' expression)? ';'
+    ;
+
+type
+    : INTEGER_TYPE
+    | DOUBLE_TYPE
+    | BOOL_TYPE
+    ;
+
+// Start of expression handling
+expression
+    : equality ;
+
+equality
+    : comparison ( ( '==' | '!=' ) comparison )*
+    ;
+
+comparison
+    : term ( ( '>' | '<' | '>=' | '<=' ) term )*
+    ;
+
+term
+    : factor ( ( '+' | '-' ) factor )*
+    ;
+
+factor
+    : unary (('/' | '*') unary)*
+    ;
+
+unary
+    : ('!' | '-') unary
+    | primary
+    ;
+
+primary
+    : NUMBER
+    | REAL_NUMBER
+    | TRUE
+    | FALSE
+    | NULL
+    | '(' expression ')' ;
+// End of expression handling
+
+// Lexer
+
+// Comment rules
+SINGLE_LINE_COMMENT: '/todo' .*? '\r'? '\n' -> skip;
+MULTI_LINE_COMMENT: '/TODO' .*? 'TODO/' -> skip;
 
 
-type: INT
-    | REAL
-    | ID
-  ;
+INTEGER_TYPE: 'TODOint' ;
+DOUBLE_TYPE: 'TODOdouble' ;
+BOOL_TYPE: 'TODObool' ;
 
-READ: 'TODOread' ;
 PRINT: 'TODOprint' ;
-TOINT: '(TODOint)' ;
-TOREAL: '(TODOreal)' ;
-ID: ('a'..'z'|'A'..'Z')+ ;
-ADD: '+' ;
-SUB: '-' ;
-MULT: '*' ;
-DIV: '/' ;
-NEWLINE: [\r\n]+ ;
-REAL: [0-9]+'.'[0-9]+ ;
-INT: [0-9]+ ;
+READ: 'TODOread' ;
 
-WS: [ \t]+ -> skip ;
+LPAREN : '(' ;
+RPAREN : ')' ;
+PLUS : '+' ;
+MINUS : '-' ;
+MUL : '*' ;
+DIV : '/' ;
+FALSE: 'false' ;
+TRUE: 'true' ;
+NULL: 'null' ;
+
+ID : [a-zA-Z][a-zA-Z0-9]* ;
+NUMBER : [0-9]+ ;
+REAL_NUMBER : [0-9]+ '.' [0-9]+ ;
+
+
+
+// Skip whitespace
+WS: [ \t\r\n]+ -> skip ;
