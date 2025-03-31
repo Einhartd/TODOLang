@@ -1,104 +1,150 @@
 grammar TODOLang;
 
-// Parser
+/*
+ * PARSER RULES
+ * These rules define the syntactic structure of the language
+ */
 
+// The program is the root rule - a sequence of statements followed by EOF
 program
     : statement* EOF
     ;
 
+// Different types of statements supported by the language
 statement
-    : expression
-    | declaration
-    | assignment
-    | printStatement
-    | readStatement
+    : expression ';'    // Expression statement (with trailing semicolon)
+    | declaration       // Variable declaration
+    | assignment        // Variable assignment
+    | printStatement    // Output statement
+    | readStatement     // Input statement
     ;
 
+// Print statement - outputs an expression value or variable
 printStatement
     : PRINT (expression | ID) ';'
     ;
 
+// Read statement - reads a value into a variable
 readStatement
     : READ ID ';'
     ;
 
+// Assignment - sets a variable to the value of an expression
 assignment
     : ID '=' expression ';'
     ;
 
+// Declaration - creates a new variable with optional initialization
 declaration
     : type ID ('=' expression)? ';'
     ;
 
+// Supported data types
 type
-    : INTEGER_TYPE
-    | DOUBLE_TYPE
-    | BOOL_TYPE
+    : INTEGER_TYPE    // Integer type (TODOint)
+    | DOUBLE_TYPE     // Floating-point type (TODOdouble)
+    | BOOL_TYPE       // Boolean type (TODObool)
     ;
 
-// Start of expression handling
+/*
+ * EXPRESSION GRAMMAR
+ * The following rules define expressions with proper operator precedence
+ * Each rule level represents a different precedence level (higher = lower precedence)
+ */
+
+// Expression is the top-level expression rule
 expression
     : equality ;
 
+// Equality operators (==, !=) - precedence level 1
 equality
-    : comparison ( ( '==' | '!=' ) comparison )*
+    : comparison ( (EQUAL | NOT_EQUAL) comparison )*
     ;
 
+// Comparison operators (>, <, >=, <=) - precedence level 2
 comparison
-    : term ( ( '>' | '<' | '>=' | '<=' ) term )*
+    : term ( (GREATER | LESS | GREATER_EQUAL | LESS_EQUAL) term )*
     ;
 
+// Addition and subtraction (+, -) - precedence level 3
 term
-    : factor ( ( '+' | '-' ) factor )*
+    : factor ( (PLUS | MINUS) factor )*
     ;
 
+// Multiplication and division (*, /) - precedence level 4
 factor
-    : unary (('/' | '*') unary)*
+    : unary ((DIV | MUL) unary)*
     ;
 
+// Unary operators (!, -) and type casts - precedence level 5
 unary
-    : ('!' | '-') unary
+    : ('!' | MINUS) unary   // Logical NOT and unary minus
+    | typeCast
     | primary
     ;
 
+// Type casting - convert between types (e.g., (TODOint) x)
+typeCast
+    : LPAREN type RPAREN unary
+    ;
+
+// Primary expressions - highest precedence (level 6)
 primary
-    : NUMBER
-    | REAL_NUMBER
-    | TRUE
-    | FALSE
-    | NULL
-    | '(' expression ')' ;
-// End of expression handling
+    : NUMBER            // Integer literal
+    | REAL_NUMBER       // Floating-point literal
+    | TRUE              // Boolean literal 'true'
+    | FALSE             // Boolean literal 'false'
+    | NULL              // Null literal
+    | ID                // Variable reference
+    | LPAREN expression RPAREN  // Parenthesized expression
+    ;
 
-// Lexer
+/*
+ * LEXER RULES
+ * These rules define the tokens of the language
+ */
 
-// Comment rules
-SINGLE_LINE_COMMENT: '/todo' .*? '\r'? '\n' -> skip;
-MULTI_LINE_COMMENT: '/TODO' .*? 'TODO/' -> skip;
+// Comment rules - these are skipped by the parser
+SINGLE_LINE_COMMENT: '/todo' .*? '\r'? '\n' -> skip;  // Single-line comment
+MULTI_LINE_COMMENT: '/TODO' .*? 'TODO/' -> skip;      // Multi-line comment
 
-
+// Type keywords
 INTEGER_TYPE: 'TODOint' ;
 DOUBLE_TYPE: 'TODOdouble' ;
 BOOL_TYPE: 'TODObool' ;
 
+// I/O keywords
 PRINT: 'TODOprint' ;
 READ: 'TODOread' ;
 
+// Symbols and operators
 LPAREN : '(' ;
 RPAREN : ')' ;
 PLUS : '+' ;
 MINUS : '-' ;
 MUL : '*' ;
 DIV : '/' ;
+
+// Boolean literals and null
 FALSE: 'false' ;
 TRUE: 'true' ;
 NULL: 'null' ;
 
-ID : [a-zA-Z][a-zA-Z0-9]* ;
-NUMBER : [0-9]+ ;
-REAL_NUMBER : [0-9]+ '.' [0-9]+ ;
+// Comparison operators
+EQUAL: '==' ;
+NOT_EQUAL: '!=' ;
+GREATER: '>' ;
+LESS: '<' ;
+GREATER_EQUAL: '>=' ;
+LESS_EQUAL: '<=' ;
 
+// Identifiers and literals
+ID : [a-zA-Z][a-zA-Z0-9]* ;          // Variable names (letters followed by letters/digits)
+NUMBER : [0-9]+ ;                     // Integer literals
+REAL_NUMBER : [0-9]+ '.' [0-9]+ ;     // Floating-point literals
 
-
-// Skip whitespace
+// Whitespace - skipped by the parser
 WS: [ \t\r\n]+ -> skip ;
+
+// Error handling - catches any unrecognized characters
+ErrorChar: . {notifyErrorListeners("Unexpected character");};

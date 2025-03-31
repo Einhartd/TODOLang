@@ -1,0 +1,65 @@
+// Test Case 1: Variable Declarations
+TODOint a;
+TODOdouble b;
+TODObool c;
+
+// Test Case 2: Variable Initialization
+TODOint x = 5;
+TODOdouble y = 3.14;
+TODObool flag = true;
+TODObool isEmpty = false;
+TODOint nullVar = null;
+
+// Test Case 3: Variable Assignment
+a = 10;
+b = 2.71828;
+c = true;
+
+// Test Case 4: Arithmetic Expressions
+TODOint sum = x + 3;
+TODOint diff = x - 2;
+TODOint product = x * 4;
+TODOint quotient = x / 2;
+TODOint negativeValue = -x;
+
+// Test Case 5: Boolean Expressions
+TODObool isEqual = x == 5;
+TODObool isNotEqual = y != 3.0;
+TODObool isGreater = x > 3;
+TODObool isLess = x < 10;
+TODObool isGreaterOrEqual = x >= 5;
+TODObool isLessOrEqual = x <= 5;
+TODObool notTrue = !true;
+TODObool notFalse = !false;
+
+// Test Case 6: Complex Expressions
+TODOint complex = (x + 2) * 3 - 4 / 2;
+TODObool complexBool = (x > 3) && (y < 4.0);
+TODObool nestedCondition = !(x == 5) || (y > 3.0);
+
+// Test Case 7: Type Casting
+TODOint intFromDouble = (TODOint) y;
+TODOdouble doubleFromInt = (TODOdouble) x;
+TODOint castInExpression = (TODOint) (y + 1.5);
+
+// Test Case 8: I/O Operations
+TODOread a;
+TODOprint x;
+TODOprint x + y;
+TODOprint (TODOint) (x * y);
+
+// Test Case 9: Comments
+/todo This is a single-line comment
+/TODO
+  This is a multi-line comment
+  that spans several lines
+  and should be ignored by the parser
+TODO/
+
+// Test Case 10: Combined Features
+TODOint value = 10;
+TODOprint value;
+value = value * 2;
+TODOprint value;
+TODObool isEven = (value / 2) == 0;
+TODOprint isEven;
