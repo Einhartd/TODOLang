@@ -76,6 +76,99 @@ class LLVMGenerator{
       reg++;
    }
 
+   //Dodanie funkcjonalności z naszej gramatyki, których wcześniej nie wyłapałem
+   //badź jeszcze ich nie było
+
+   // Bool
+
+   static void declare_bool(String id) {
+      main_text += "%" + id + " = alloca i1\n";
+   }
+
+   static void assign_bool(String id, String value) {
+      main_text += "store i1 " + value + ", i1* %" + id + "\n";
+   }
+
+   static void load_bool(String id) {
+      main_text += "%" + reg + " = load i1, i1* %" + id + "\n";
+      reg++;
+   }
+
+   // wczytanie wartości
+
+   static void scanf_i32(String id) {
+      main_text += "%"+reg+" = call i32 (i8*, ...) @__isoc99_scanf(i8* getelementptr inbounds ([3 x i8], [3 x i8]* @strs, i32 0, i32 0), i32* %"+id+")\n";
+      reg++;
+   }
+
+   static void scanf_double(String id) {
+      main_text += "%"+reg+" = call i32 (i8*, ...) @__isoc99_scanf(i8* getelementptr inbounds ([4 x i8], [4 x i8]* @strsd, i32 0, i32 0), double* %"+id+")\n";
+      reg++;
+   }
+
+   // obsługa operatorów porównania dla całkowitych
+
+   static void cmp_i32(String op, String val1, String val2) {
+      String llvmOp = switch (op) {
+         case "==" -> "eq";
+         case "!=" -> "ne";
+         case "<"  -> "slt";
+         case ">"  -> "sgt";
+         case "<=" -> "sle";
+         case ">=" -> "sge";
+         default -> throw new IllegalArgumentException("Nieznany operator: " + op);
+      };
+      main_text += "%" + reg + " = icmp " + llvmOp + " i32 " + val1 + ", " + val2 + "\n";
+      reg++;
+   }
+
+   // obsługa operatorów porównania dla rzeczywistych
+
+   static void cmp_double(String op, String val1, String val2) {
+      String llvmOp = switch (op) {
+         case "==" -> "oeq";
+         case "!=" -> "one";
+         case "<"  -> "olt";
+         case ">"  -> "ogt";
+         case "<=" -> "ole";
+         case ">=" -> "oge";
+         default -> throw new IllegalArgumentException("Nieznany operator: " + op);
+      };
+      main_text += "%" + reg + " = fcmp " + llvmOp + " double " + val1 + ", " + val2 + "\n";
+      reg++;
+   }
+
+   // obsługa null
+   // szczerze to nie wiem jak to zaimplemntować
+   // dałem obecnie obsługę null jako fałsz
+
+   static void assign_null(String id) {
+      main_text += "store i1 0, i1* %" + id + "\n";
+   }
+
+   // negacja logiczna
+
+   static void not_bool(String val) {
+      main_text += "%" + reg + " = xor i1 " + val + ", 1\n";
+      reg++;
+   }
+
+   // liczby ujemne
+   // ujemne całkowite
+
+   static void neg_i32(String val) {
+      main_text += "%" + reg + " = sub i32 0, " + val + "\n";
+      reg++;
+   }
+
+   // ujemne rzeczywiste
+
+   static void neg_double(String val) {
+      main_text += "%" + reg + " = fsub double 0.0, " + val + "\n";
+      reg++;
+   }
+
+
 
    static String generate(){
       String text = "";
@@ -84,6 +177,7 @@ class LLVMGenerator{
       text += "@strpi = constant [4 x i8] c\"%d\\0A\\00\"\n";
       text += "@strpd = constant [4 x i8] c\"%f\\0A\\00\"\n";
       text += "@strs = constant [3 x i8] c\"%d\\00\"\n";
+      text += "@strsd = constant [5 x i8] c\"%lf\\00\"\n";
       text += header_text;
       text += "define i32 @main() nounwind{\n";
       text += main_text;
