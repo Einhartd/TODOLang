@@ -102,7 +102,7 @@ class LLVMGenerator{
    }
 
    static void scanf_double(String id) {
-      main_text += "%"+reg+" = call i32 (i8*, ...) @__isoc99_scanf(i8* getelementptr inbounds ([4 x i8], [4 x i8]* @strsd, i32 0, i32 0), double* %"+id+")\n";
+      main_text += "%"+reg+" = call i32 (i8*, ...) @__isoc99_scanf(i8* getelementptr inbounds ([5 x i8], [5 x i8]* @strsd, i32 0, i32 0), double* %"+id+")\n";
       reg++;
    }
 
@@ -150,6 +150,22 @@ class LLVMGenerator{
 
    static void not_bool(String val) {
       main_text += "%" + reg + " = xor i1 " + val + ", 1\n";
+      reg++;
+   }
+
+   // obsługa wyrażeń logicznych
+
+   // And
+
+   static void and_bool(String val1, String val2) {
+      main_text += "%" + reg + " = and i1 " + val1 + ", " + val2 + "\n";
+      reg++;
+   }
+
+   // Or
+
+   static void or_bool(String val1, String val2) {
+      main_text += "%" + reg + " = or i1 " + val1 + ", " + val2 + "\n";
       reg++;
    }
 
