@@ -78,7 +78,7 @@ factor
 
 // Unary operators (!, -) and type casts - precedence level 5
 unary
-    : ('!' | MINUS) unary   // Logical NOT and unary minus
+    : (NOT | MINUS) unary   // Logical NOT and unary minus
     | typeCast
     | primary
     ;
@@ -124,6 +124,7 @@ PLUS : '+' ;
 MINUS : '-' ;
 MUL : '*' ;
 DIV : '/' ;
+NOT : '!' ;
 
 // Boolean literals and null
 FALSE: 'false' ;
