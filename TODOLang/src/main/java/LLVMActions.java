@@ -10,7 +10,7 @@ enum VarType{
     UNKNOWN,
     VARIABLE}
 
-// class enum used for storing
+// class used for storing
 class Value{
     // value or name of variable
     public String name;
@@ -37,13 +37,13 @@ public class LLVMActions extends TODOLangBaseListener{
         System.out.println( LLVMGenerator.generate() );
     }
 
+    //  Handles errors
     void error(int line, String msg){
         System.err.println("Error, line"+line+", "+msg);
         System.exit(1);
     }
 
-    //Pushes detected type of variable to the typeStack for later use.
-    //TODO check if it works
+    // Pushes detected type of variable to the typeStack for later use.
     @Override
     public void exitType(TODOLangParser.TypeContext ctx){
         if (ctx.INTEGER_TYPE() != null){
@@ -58,7 +58,6 @@ public class LLVMActions extends TODOLangBaseListener{
     }
 
     //  Pushes detected value to the stack
-    //TODO check if it works
     @Override
     public void exitPrimary(TODOLangParser.PrimaryContext ctx){
         if (ctx.getChildCount()==1){
@@ -93,7 +92,6 @@ public class LLVMActions extends TODOLangBaseListener{
     }
 
     //  Handles assignment procedure
-    //  TODO check if it works
     @Override
     public void exitAssignment(TODOLangParser.AssignmentContext ctx){
         String ID = ctx.ID().getText();
@@ -143,7 +141,65 @@ public class LLVMActions extends TODOLangBaseListener{
     //  Handles declaration procedure
     @Override
     public void exitDeclaration(TODOLangParser.DeclarationContext ctx){
-        //  TODO
+        // pop type
+        VarType variableType = typeStack.pop();
+        // get ID
+        String id = ctx.ID().getText();
+        //  check if there is no variable assigned
+        if(!variables.containsKey(id)){
+            //  Assign in relation to type
+            switch(variableType){
+                case DOUBLE:
+                    LLVMGenerator.declare_double(id);
+                    variables.put(id, VarType.DOUBLE);
+                    break;
+                case INT:
+                    LLVMGenerator.declare_i32(id);
+                    variables.put(id, VarType.INT);
+                    break;
+                case BOOL:
+                    LLVMGenerator.declare_bool(id);
+                    variables.put(id, VarType.BOOL);
+                    break;
+                default:
+                    break;
+            }
+            // check if declaration also has assignment (expression)
+            if(ctx.expression()!=null){
+                Value v = stack.pop();
+                //  check if value from stack is variable
+                switch (v.type){
+                    case VARIABLE:
+                        //  check for type of variable
+                        if(variables.get(v.name)==VarType.INT){
+                            //  load variable from stack
+                            LLVMGenerator.load_i32(v.name);
+                            // store loaded value into declared variable
+                            LLVMGenerator.assign_i32("%"+(LLVMGenerator.reg-1), id);
+                        }else if(variables.get(v.name)==VarType.DOUBLE){
+                            LLVMGenerator.load_double(v.name);
+                            LLVMGenerator.assign_double("%"+(LLVMGenerator.reg-1), id);
+                        }else if(variables.get(v.name)==VarType.BOOL){
+                            LLVMGenerator.load_bool(v.name);
+                            LLVMGenerator.assign_bool("%"+(LLVMGenerator.reg-1), id);
+                        }
+                        break;
+                    case INT:
+                        LLVMGenerator.assign_i32(v.name, id);
+                        break;
+                    case DOUBLE:
+                        LLVMGenerator.assign_double(v.name, id);
+                        break;
+                    case BOOL:
+                        LLVMGenerator.assign_bool(v.name, id);
+                        break;
+                }
+            }
+        } else {
+            error(ctx.getStart().getLine(), "variable can't be declared!");
+        }
+
+
     }
 
     //  Handles negative numbers
@@ -154,11 +210,23 @@ public class LLVMActions extends TODOLangBaseListener{
             // get value from stack
             Value v = stack.pop();
             // check type of value
-            if(v.type == VarType.INT || v.type == VarType.DOUBLE){
-                //  Add '-' before number
-                v.name = "-" + v.name;
-                // Push back to stack
-                stack.push(v);
+            if(v.type == VarType.INT || v.type == VarType.DOUBLE){  // Handles normal values and registers
+                //  if that checks if value on stack is register
+                if(v.name.startsWith("%") && v.type == VarType.INT){
+                    // neg value in the register
+                    LLVMGenerator.neg_i32(v.name);
+                    // push on stack new register after negation
+                    stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
+                }else if (v.name.startsWith("%") && v.type == VarType.DOUBLE){
+                    LLVMGenerator.neg_double(v.name);
+                    stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.DOUBLE));
+                }
+                else { //  used for normal values
+                    //  Add '-' before number
+                    v.name = "-" + v.name;
+                    // Push back to stack
+                    stack.push(v);
+                }
             } else if(v.type == VarType.VARIABLE){  // Unique procedure for VARIABLE
                 // get variable from stack
                 String varName = v.name;
@@ -175,8 +243,17 @@ public class LLVMActions extends TODOLangBaseListener{
                     LLVMGenerator.assign_i32(varName, register);
                     // Push back to stack
                     stack.push(v);
+                }else if(varType == VarType.DOUBLE){
+                    // same procedure as before
+                    LLVMGenerator.load_double(varName);
+                    register = "%"+ (LLVMGenerator.reg - 1);
+                    LLVMGenerator.neg_double(register);
+                    register = "%"+ (LLVMGenerator.reg - 1);
+                    LLVMGenerator.assign_double(varName, register);
+                    stack.push(v);
                 }
             }
+        //  In else check if there is ! token before
         }else if(ctx.NOT() != null){
             // get variable from stack
             Value v = stack.pop();
@@ -204,9 +281,35 @@ public class LLVMActions extends TODOLangBaseListener{
                 //  TODO ADD ERROR
             }
         }
-        // TODO ADD CASTS
     }
 
+    // Handles type casts of variables
+    @Override
+    public void exitTypeCast(TODOLangParser.TypeCastContext ctx){
+        // Pop type from typestack
+        VarType castType = typeStack.pop();
+        // Pop value from stack
+        Value v = stack.pop();
+        // Check if v is variable
+        if(v.type == VarType.VARIABLE){
+            // check if variable has different type than cast and cast is to int
+            if(variables.get(v.name) == VarType.DOUBLE && castType == VarType.INT){
+                //  load variable to cast
+                LLVMGenerator.load_double(v.name);
+                //  cast
+                LLVMGenerator.fptosi("%"+(LLVMGenerator.reg-1));
+                //  push register to stack
+                stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
+            } else if(variables.get(v.name) == VarType.INT && castType == VarType.DOUBLE){
+                LLVMGenerator.load_i32(v.name);
+                LLVMGenerator.sitofp("%"+(LLVMGenerator.reg-1));
+                stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.DOUBLE));
+            }
+        }else{
+            error(ctx.getStart().getLine(), "Can't cast this value");
+        }
+
+    }
 //  END OF CLASS
 }
 
