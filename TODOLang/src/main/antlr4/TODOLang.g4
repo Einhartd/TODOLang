@@ -21,7 +21,7 @@ statement
 
 // Print statement - outputs an expression value or variable
 printStatement
-    : PRINT (expression | ID) ';'
+    : PRINT ID ';'
     ;
 
 // Read statement - reads a value into a variable

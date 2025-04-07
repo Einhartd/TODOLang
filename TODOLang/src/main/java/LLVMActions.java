@@ -310,6 +310,42 @@ public class LLVMActions extends TODOLangBaseListener{
         }
 
     }
+
+    @Override
+    public void exitPrintStatement(TODOLangParser.PrintStatementContext ctx) {
+        // Print works only for variables for now!!!
+        // check if variable under ID exists (was declared)
+        String id = ctx.ID().getText();
+        if(variables.containsKey(id)){
+            // check if variable is int
+            if(variables.get(id) == VarType.INT){
+                // print variable
+                LLVMGenerator.printf_i32(id);
+            }else if(variables.get(id) == VarType.DOUBLE){
+                LLVMGenerator.printf_double(id);
+            }
+        }else {
+            error(ctx.getStart().getLine(), "Variable " + id + " is not declared");
+        }
+    }
+
+    @Override
+    public void exitReadStatement(TODOLangParser.ReadStatementContext ctx) {
+        // check if variable under ID exists (was declared)
+        String id = ctx.ID().getText();
+        if(variables.containsKey(id)){
+            // check if variable is int
+            if(variables.get(id) == VarType.INT){
+                // scanf variable
+                LLVMGenerator.scanf_i32(id);
+            }else if(variables.get(id) == VarType.DOUBLE){
+                LLVMGenerator.scanf_double(id);
+            }
+        }else {
+            error(ctx.getStart().getLine(), "Variable " + id + " is not declared");
+        }
+    }
+
 //  END OF CLASS
 }
 
