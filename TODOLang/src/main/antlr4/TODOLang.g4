@@ -68,12 +68,20 @@ comparison
 
 // Addition and subtraction (+, -) - precedence level 3
 term
-    : factor ( (PLUS | MINUS) factor )*
+    : factor ( addsub factor )*
+    ;
+
+addsub
+    : (PLUS | MINUS)
     ;
 
 // Multiplication and division (*, /) - precedence level 4
 factor
-    : unary ((DIV | MUL) unary)*
+    : unary (muldiv unary)*
+    ;
+
+muldiv
+    : (MUL | DIV)
     ;
 
 // Unary operators (!, -) and type casts - precedence level 5
@@ -146,6 +154,3 @@ REAL_NUMBER : [0-9]+ '.' [0-9]+ ;     // Floating-point literals
 
 // Whitespace - skipped by the parser
 WS: [ \t\r\n]+ -> skip ;
-
-// Error handling - catches any unrecognized characters
-ErrorChar: . {notifyErrorListeners("Unexpected character");};

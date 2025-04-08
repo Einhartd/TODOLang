@@ -8,6 +8,7 @@ enum VarType{
     DOUBLE,
     BOOL,
     UNKNOWN,
+    SYMBOL,
     VARIABLE}
 
 // class used for storing
@@ -345,6 +346,152 @@ public class LLVMActions extends TODOLangBaseListener{
             error(ctx.getStart().getLine(), "Variable " + id + " is not declared");
         }
     }
+
+    @Override
+    public void exitAddsub(TODOLangParser.AddsubContext ctx){
+        // Check for symbol in ctx
+        if(ctx.PLUS() != null){
+            // Push symbol to stack
+            stack.push(new Value("+", VarType.SYMBOL));
+        }else if(ctx.MINUS() != null){
+            stack.push(new Value("-", VarType.SYMBOL));
+        }else{
+            error(ctx.getStart().getLine(), "Invalid symbol");
+        }
+    }
+
+    @Override
+    public void exitMuldiv(TODOLangParser.MuldivContext ctx){
+        // Check for symbol in ctx
+        if(ctx.MUL() != null){
+            // Push symbol to stack
+            stack.push(new Value("*", VarType.SYMBOL));
+        }else if(ctx.DIV() != null){
+            stack.push(new Value("/", VarType.SYMBOL));
+        }else{
+            error(ctx.getStart().getLine(), "Invalid symbol");
+        }
+    }
+
+    @Override
+    public void exitTerm(TODOLangParser.TermContext ctx) {
+        // Create tmp stack
+        Stack<Value> tmpStack = new Stack<Value>();
+        // Reverse stack to tmpStack
+        while (!stack.isEmpty()) {
+            tmpStack.push(stack.pop());
+        }
+        // Put first value from tmpStack to stack
+        stack.push(tmpStack.pop());
+        // While tmpStack is not empty
+        while (!tmpStack.isEmpty()) {
+            // Pop value from tmpStack
+            Value v = tmpStack.pop();
+            // Pop value from stack
+            Value v1 = stack.pop();
+            // Pop value from tmp stack
+            Value v2 = tmpStack.pop();
+
+            // Check if value is symbol and what symbol it is
+
+            // ADD case
+            if (v.type == VarType.SYMBOL && v.name.equals("+")) {
+                // Check if both values are int
+                if (v1.type == VarType.INT && v2.type == VarType.INT) {
+                    // Generate llvm code
+                    LLVMGenerator.add_i32(v1.name, v2.name);
+                    // Push register to stack
+                    stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
+
+                }else if (v1.type == VarType.DOUBLE && v2.type == VarType.DOUBLE) {
+                    LLVMGenerator.add_double(v1.name, v2.name);
+                    stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.DOUBLE));
+                }else if (v1.type == VarType.VARIABLE && v2.type == VarType.VARIABLE) {
+                    // Check types of variables
+                    if(variables.get(v1.name) == VarType.INT && variables.get(v2.name) == VarType.INT){
+                        // Load variable
+                        LLVMGenerator.load_i32(v1.name);
+                        // Get register
+                        String reg1 = "%"+(LLVMGenerator.reg-1);
+                        // Same for second variable
+                        LLVMGenerator.load_i32(v2.name);
+                        String reg2 = "%"+(LLVMGenerator.reg-1);
+                        // Generate llvm code
+                        LLVMGenerator.add_i32(reg1, reg2);
+                        // Push register to stack
+                        stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
+                    }else if (variables.get(v1.name) == VarType.DOUBLE && variables.get(v2.name) == VarType.DOUBLE){
+                        // Load variable
+                        LLVMGenerator.load_double(v1.name);
+                        // Get register
+                        String reg1 = "%"+(LLVMGenerator.reg-1);
+                        // Same for second variable
+                        LLVMGenerator.load_double(v2.name);
+                        String reg2 = "%"+(LLVMGenerator.reg-1);
+                        // Generate llvm code
+                        LLVMGenerator.add_double(reg1, reg2);
+                        // Push register to stack
+                        stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.DOUBLE));
+                    }else {
+                        error(ctx.getStart().getLine(), "Can't add these variables (not the same type)!");
+                    }
+                }else {
+                    error(ctx.getStart().getLine(), "Can't add these values (not the same type)!");
+                }
+            }
+
+            // SUB case
+            else if (v.type == VarType.SYMBOL && v.name.equals("-")) {
+
+                // Check if both values are int
+                if (v1.type == VarType.INT && v2.type == VarType.INT) {
+                    // Generate llvm code
+                    LLVMGenerator.sub_i32(v1.name, v2.name);
+                    // Push register to stack
+                    stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
+
+                }else if (v1.type == VarType.DOUBLE && v2.type == VarType.DOUBLE) {
+                    LLVMGenerator.sub_double(v1.name, v2.name);
+                    stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.DOUBLE));
+
+                }else if (v1.type == VarType.VARIABLE && v2.type == VarType.VARIABLE) {
+                    // Check types of variables
+                    if(variables.get(v1.name) == VarType.INT && variables.get(v2.name) == VarType.INT){
+                        // Load variable
+                        LLVMGenerator.load_i32(v1.name);
+                        // Get register
+                        String reg1 = "%"+(LLVMGenerator.reg-1);
+                        // Same for second variable
+                        LLVMGenerator.load_i32(v2.name);
+                        String reg2 = "%"+(LLVMGenerator.reg-1);
+                        // Generate llvm code
+                        LLVMGenerator.sub_i32(reg1, reg2);
+                        // Push register to stack
+                        stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
+                    }else if (variables.get(v1.name) == VarType.DOUBLE && variables.get(v2.name) == VarType.DOUBLE){
+                        // Load variable
+                        LLVMGenerator.load_double(v1.name);
+                        // Get register
+                        String reg1 = "%"+(LLVMGenerator.reg-1);
+                        // Same for second variable
+                        LLVMGenerator.load_double(v2.name);
+                        String reg2 = "%"+(LLVMGenerator.reg-1);
+                        // Generate llvm code
+                        LLVMGenerator.sub_double(reg1, reg2);
+                        // Push register to stack
+                        stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.DOUBLE));
+                    }else {
+                        error(ctx.getStart().getLine(), "Can't subtract these variables (not the same type)!");
+                    }
+                }else {
+                    error(ctx.getStart().getLine(), "Can't subtract these values (not the same type)!");
+                }
+            }
+        }
+    }
+
+
+
 
 //  END OF CLASS
 }
