@@ -375,6 +375,7 @@ public class LLVMActions extends TODOLangBaseListener{
 
     @Override
     public void exitTerm(TODOLangParser.TermContext ctx) {
+
         // Create tmp stack
         Stack<Value> tmpStack = new Stack<Value>();
         // Reverse stack to tmpStack
@@ -393,6 +394,136 @@ public class LLVMActions extends TODOLangBaseListener{
             Value v2 = tmpStack.pop();
 
             // Check if value is symbol and what symbol it is
+
+
+            // new build on switches because ifs are too long
+            // remember to check if variables exist
+            switch(v1.type){
+                case INT -> {
+                    switch (v2.type){
+                        case INT -> {
+                            break;
+                        }
+                        case DOUBLE -> {
+                            break;
+                        }
+                        case VARIABLE -> {
+                            switch (variables.get(v2.name)){
+                                case INT -> {
+                                    break;
+                                }
+                                case DOUBLE -> {
+                                    break;
+                                }
+                                default -> {
+                                    break;
+                                }
+                            }
+                            break;
+                        }
+                        default -> {
+                            break;
+                        }
+                    }
+                    break;
+                }
+                case DOUBLE -> {
+                    switch (v2.type){
+                        case INT -> {
+                            break;
+                        }
+                        case DOUBLE -> {
+                            break;
+                        }
+                        case VARIABLE -> {
+                            switch (variables.get(v2.name)){
+                                case INT -> {
+                                    break;
+                                }
+                                case DOUBLE -> {
+                                    break;
+                                }
+                                default -> {
+                                    break;
+                                }
+                            }
+                            break;
+                        }
+                        default -> {
+                            break;
+                        }
+                    }
+                    break;
+                }
+                case VARIABLE -> {
+                    switch(variables.get(v1.name)){
+                        case INT -> {
+                            switch (v2.type){
+                                case INT -> {
+                                    break;
+                                }
+                                case DOUBLE -> {
+                                    break;
+                                }
+                                case VARIABLE -> {
+                                    switch (variables.get(v2.name)){
+                                        case INT -> {
+                                            break;
+                                        }
+                                        case DOUBLE -> {
+                                            break;
+                                        }
+                                        default -> {
+                                            break;
+                                        }
+                                    }
+                                    break;
+                                }
+                                default -> {
+                                    break;
+                                }
+                            }
+                            break;
+                        }
+                        case DOUBLE -> {
+                            switch (v2.type){
+                                case INT -> {
+                                    break;
+                                }
+                                case DOUBLE -> {
+                                    break;
+                                }
+                                case VARIABLE -> {
+                                    switch (variables.get(v2.name)){
+                                        case INT -> {
+                                            break;
+                                        }
+                                        case DOUBLE -> {
+                                            break;
+                                        }
+                                        default -> {
+                                            break;
+                                        }
+                                    }
+                                    break;
+                                }
+                                default -> {
+                                    break;
+                                }
+                            }
+                            break;
+                        }
+                        default -> {
+                            break;
+                        }
+                    }
+
+                    break;
+                }
+                default -> {
+                    break;
+                }
+            }
 
             // ADD case
             if (v.type == VarType.SYMBOL && v.name.equals("+")) {
