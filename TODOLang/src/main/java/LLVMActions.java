@@ -395,179 +395,26 @@ public class LLVMActions extends TODOLangBaseListener{
 
             // Check if value is symbol and what symbol it is
 
-
-            // new build on switches because ifs are too long
-            // remember to check if variables exist
-            switch(v1.type){
-                case INT -> {
-                    switch (v2.type){
-                        case INT -> {
-                            break;
-                        }
-                        case DOUBLE -> {
-                            break;
-                        }
-                        case VARIABLE -> {
-                            switch (variables.get(v2.name)){
-                                case INT -> {
-                                    break;
-                                }
-                                case DOUBLE -> {
-                                    break;
-                                }
-                                default -> {
-                                    break;
-                                }
-                            }
-                            break;
-                        }
-                        default -> {
-                            break;
-                        }
-                    }
-                    break;
-                }
-                case DOUBLE -> {
-                    switch (v2.type){
-                        case INT -> {
-                            break;
-                        }
-                        case DOUBLE -> {
-                            break;
-                        }
-                        case VARIABLE -> {
-                            switch (variables.get(v2.name)){
-                                case INT -> {
-                                    break;
-                                }
-                                case DOUBLE -> {
-                                    break;
-                                }
-                                default -> {
-                                    break;
-                                }
-                            }
-                            break;
-                        }
-                        default -> {
-                            break;
-                        }
-                    }
-                    break;
-                }
-                case VARIABLE -> {
-                    switch(variables.get(v1.name)){
-                        case INT -> {
-                            switch (v2.type){
-                                case INT -> {
-                                    break;
-                                }
-                                case DOUBLE -> {
-                                    break;
-                                }
-                                case VARIABLE -> {
-                                    switch (variables.get(v2.name)){
-                                        case INT -> {
-                                            break;
-                                        }
-                                        case DOUBLE -> {
-                                            break;
-                                        }
-                                        default -> {
-                                            break;
-                                        }
-                                    }
-                                    break;
-                                }
-                                default -> {
-                                    break;
-                                }
-                            }
-                            break;
-                        }
-                        case DOUBLE -> {
-                            switch (v2.type){
-                                case INT -> {
-                                    break;
-                                }
-                                case DOUBLE -> {
-                                    break;
-                                }
-                                case VARIABLE -> {
-                                    switch (variables.get(v2.name)){
-                                        case INT -> {
-                                            break;
-                                        }
-                                        case DOUBLE -> {
-                                            break;
-                                        }
-                                        default -> {
-                                            break;
-                                        }
-                                    }
-                                    break;
-                                }
-                                default -> {
-                                    break;
-                                }
-                            }
-                            break;
-                        }
-                        default -> {
-                            break;
-                        }
-                    }
-
-                    break;
-                }
-                default -> {
-                    break;
-                }
-            }
-
             // ADD case
             if (v.type == VarType.SYMBOL && v.name.equals("+")) {
-                // Check if both values are int
-                if (v1.type == VarType.INT && v2.type == VarType.INT) {
-                    // Generate llvm code
-                    LLVMGenerator.add_i32(v1.name, v2.name);
-                    // Push register to stack
-                    stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
-
-                }else if (v1.type == VarType.DOUBLE && v2.type == VarType.DOUBLE) {
-                    LLVMGenerator.add_double(v1.name, v2.name);
-                    stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.DOUBLE));
-                }else if (v1.type == VarType.VARIABLE && v2.type == VarType.VARIABLE) {
-                    // Check types of variables
-                    if(variables.get(v1.name) == VarType.INT && variables.get(v2.name) == VarType.INT){
-                        // Load variable
-                        LLVMGenerator.load_i32(v1.name);
-                        // Get register
-                        String reg1 = "%"+(LLVMGenerator.reg-1);
-                        // Same for second variable
-                        LLVMGenerator.load_i32(v2.name);
-                        String reg2 = "%"+(LLVMGenerator.reg-1);
-                        // Generate llvm code
-                        LLVMGenerator.add_i32(reg1, reg2);
-                        // Push register to stack
-                        stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
-                    }else if (variables.get(v1.name) == VarType.DOUBLE && variables.get(v2.name) == VarType.DOUBLE){
-                        // Load variable
-                        LLVMGenerator.load_double(v1.name);
-                        // Get register
-                        String reg1 = "%"+(LLVMGenerator.reg-1);
-                        // Same for second variable
-                        LLVMGenerator.load_double(v2.name);
-                        String reg2 = "%"+(LLVMGenerator.reg-1);
-                        // Generate llvm code
-                        LLVMGenerator.add_double(reg1, reg2);
-                        // Push register to stack
-                        stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.DOUBLE));
-                    }else {
-                        error(ctx.getStart().getLine(), "Can't add these variables (not the same type)!");
-                    }
-                }else {
-                    error(ctx.getStart().getLine(), "Can't add these values (not the same type)!");
+                switch (checkTypes(v1, v2)){
+                    case INT:
+                        if(isVariable(v1) && isVariable(v2)){
+                            // Load variable
+                            LLVMGenerator.load_i32(v1.name);
+                            // Get register
+                            String reg1 = "%"+(LLVMGenerator.reg-1);
+                            // Same for second variable
+                            LLVMGenerator.load_i32(v2.name);
+                            String reg2 = "%"+(LLVMGenerator.reg-1);
+                            // Add values
+                            LLVMGenerator.add_i32(reg1, reg2);
+                            stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
+                        }
+                        break;
+                    default:
+                        break;
+                        // TODO add rest of cases and change "-"
                 }
             }
 
@@ -620,6 +467,44 @@ public class LLVMActions extends TODOLangBaseListener{
             }
         }
     }
+
+
+    // CODE TO HANDLE TYPE CHECKING OF TWO VALUES
+
+    // method used to check types of two values (used in arithmetic)
+// returns normal Vartype if two values are the same
+// returns Vartype UNKNOWN if they are different (no promotion)
+
+
+    public VarType checkTypes(Value v1, Value v2) {
+        // Resolve actual types, handling variable lookups
+        VarType resolvedType1 = resolveType(v1);
+        VarType resolvedType2 = resolveType(v2);
+
+        // Return the type if they are the same, otherwise UNKNOWN (no promotion)
+        if (resolvedType1 == resolvedType2 && resolvedType1 != VarType.UNKNOWN) {
+            return resolvedType1;
+        } else {
+            return VarType.UNKNOWN;
+        }
+    }
+
+    //  Resolves the actual type of a value, handling variable lookups
+    private VarType resolveType(Value value) {
+        if (value.type != VarType.VARIABLE) {
+            return value.type;
+        }
+
+        // Handle variable lookup, with null safety
+        VarType variableType = variables.get(value.name);
+        return variableType != null ? variableType : VarType.UNKNOWN;
+    }
+
+    //  Helper method to check if a Value object represents a VARIABLE
+    public boolean isVariable(Value value) {
+        return value.type == VarType.VARIABLE;
+    }
+
 
 
 
