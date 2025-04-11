@@ -11,7 +11,7 @@ public class Main {
 
         TODOLangParser parser = new TODOLangParser(commonTokenStream);
 
-        ParseTree tree = parser.prog();
+        ParseTree tree = parser.program();
 
         ParseTreeWalker walker = new ParseTreeWalker();
         walker.walk(new LLVMActions(), tree);
