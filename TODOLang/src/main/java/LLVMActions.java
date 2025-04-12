@@ -376,199 +376,207 @@ public class LLVMActions extends TODOLangBaseListener{
     @Override
     public void exitTerm(TODOLangParser.TermContext ctx) {
 
-        // Create tmp stack
-        Stack<Value> tmpStack = new Stack<Value>();
+        int children = ctx.getChildCount();
+        // Check if there is more children in term
+        if(children > 1){
 
-        // Reverse stack to tmpStack
-        while (!stack.isEmpty()) {
-            tmpStack.push(stack.pop());
-        }
+            // Create tmp stack
+            Stack<Value> tmpStack = new Stack<Value>();
 
-        // Put first value from tmpStack to stack
-        stack.push(tmpStack.pop());
-
-        // While tmpStack is not empty
-        while (!tmpStack.isEmpty()) {
-
-            // Pop symbol from tmpStack
-            Value v = tmpStack.pop();
-
-            // Pop value from stack
-            Value v1 = stack.pop();
-
-            // Pop value from tmp stack
-            Value v2 = tmpStack.pop();
-
-            // Check if value is symbol and what symbol it is
-            // ADD case
-            if (v.type == VarType.SYMBOL && v.name.equals("+")) {
-                switch (checkTypes(v1, v2)){
-                    // INTEGERS
-                    case INT:
-                        // Case for two variables
-                        if(isVariable(v1) && isVariable(v2)){
-                            // Load variable
-                            LLVMGenerator.load_i32(v1.name);
-                            // Get register
-                            String reg1 = "%"+(LLVMGenerator.reg-1);
-                            // Same for second variable
-                            LLVMGenerator.load_i32(v2.name);
-                            String reg2 = "%"+(LLVMGenerator.reg-1);
-                            // Add values
-                            LLVMGenerator.add_i32(reg1, reg2);
-                            stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
-
-                        }else if(isVariable(v1) && !isVariable(v2)){    // Case if v1 is variable
-                            LLVMGenerator.load_i32(v1.name);
-                            String reg1 = "%"+(LLVMGenerator.reg-1);
-                            LLVMGenerator.add_i32(reg1, v2.name);
-                            stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
-
-                        }else if(!isVariable(v1) && isVariable(v2)){    // Case if v2 is variable
-                            LLVMGenerator.load_i32(v2.name);
-                            String reg2 = "%"+(LLVMGenerator.reg-1);
-                            LLVMGenerator.add_i32(v1.name, reg2);
-                            stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
-
-                        } else{ //  Case for other vals (normal and registers)
-                            LLVMGenerator.add_i32(v1.name, v2.name);
-                            stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
-                        }
-                        break;
-
-                    //  DOUBLE
-                    case DOUBLE:
-                        // Case for two variables
-                        if(isVariable(v1) && isVariable(v2)){
-                            // Load variable
-                            LLVMGenerator.load_double(v1.name);
-                            // Get register
-                            String reg1 = "%"+(LLVMGenerator.reg-1);
-                            // Same for second variable
-                            LLVMGenerator.load_double(v2.name);
-                            String reg2 = "%"+(LLVMGenerator.reg-1);
-                            // Add values
-                            LLVMGenerator.add_double(reg1, reg2);
-                            stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
-
-                        }else if(isVariable(v1) && !isVariable(v2)){    // Case if ONLY v1 is variable
-                            LLVMGenerator.load_double(v1.name);
-                            String reg1 = "%"+(LLVMGenerator.reg-1);
-                            LLVMGenerator.add_double(reg1, v2.name);
-                            stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
-
-                        }else if(!isVariable(v1) && isVariable(v2)){    // Case if ONLY v2 is variable
-                            LLVMGenerator.load_double(v2.name);
-                            String reg2 = "%"+(LLVMGenerator.reg-1);
-                            LLVMGenerator.add_double(v1.name, reg2);
-                            stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
-
-                        } else{ //  Case for other vals (normal and registers)
-                            LLVMGenerator.add_double(v1.name, v2.name);
-                            stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
-                        }
-                        break;
-
-                    //  REST(ERROR)
-                    default:
-                        error(ctx.getStart().getLine(), "Can't add this value");
-                        break;
-                }
+            // push values from stack equal to num of children
+            for(int i = 0; i < children; i++){
+                tmpStack.push(stack.pop());
             }
 
-            // SUB case
-            else if (v.type == VarType.SYMBOL && v.name.equals("-")) {
-                switch (checkTypes(v1, v2)){
-                    // INTEGERS
-                    case INT:
-                        // Case for two variables
-                        if(isVariable(v1) && isVariable(v2)){
-                            // Load variable
-                            LLVMGenerator.load_i32(v1.name);
-                            // Get register
-                            String reg1 = "%"+(LLVMGenerator.reg-1);
-                            // Same for second variable
-                            LLVMGenerator.load_i32(v2.name);
-                            String reg2 = "%"+(LLVMGenerator.reg-1);
-                            // Add values
-                            LLVMGenerator.sub_i32(reg1, reg2);
-                            stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
+            // Put first value from tmpStack to stack
+            stack.push(tmpStack.pop());
 
-                        }else if(isVariable(v1) && !isVariable(v2)){    // Case if v1 is variable
-                            LLVMGenerator.load_i32(v1.name);
-                            String reg1 = "%"+(LLVMGenerator.reg-1);
-                            LLVMGenerator.sub_i32(reg1, v2.name);
-                            stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
+            // While tmpStack is not empty
+            while (!tmpStack.isEmpty()) {
 
-                        }else if(!isVariable(v1) && isVariable(v2)){    // Case if v2 is variable
-                            LLVMGenerator.load_i32(v2.name);
-                            String reg2 = "%"+(LLVMGenerator.reg-1);
-                            LLVMGenerator.sub_i32(v1.name, reg2);
-                            stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
+                // Pop symbol from tmpStack
+                Value v = tmpStack.pop();
 
-                        } else{ //  Case for other vals (normal and registers)
-                            LLVMGenerator.sub_i32(v1.name, v2.name);
-                            stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
-                        }
-                        break;
-                    //  DOUBLE
-                    case DOUBLE:
-                        // Case for two variables
-                        if(isVariable(v1) && isVariable(v2)){
-                            // Load variable
-                            LLVMGenerator.load_double(v1.name);
-                            // Get register
-                            String reg1 = "%"+(LLVMGenerator.reg-1);
-                            // Same for second variable
-                            LLVMGenerator.load_double(v2.name);
-                            String reg2 = "%"+(LLVMGenerator.reg-1);
-                            // Add values
-                            LLVMGenerator.sub_double(reg1, reg2);
-                            stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
+                // Pop value from stack
+                Value v1 = stack.pop();
 
-                        }else if(isVariable(v1) && !isVariable(v2)){    // Case if ONLY v1 is variable
-                            LLVMGenerator.load_double(v1.name);
-                            String reg1 = "%"+(LLVMGenerator.reg-1);
-                            LLVMGenerator.sub_double(reg1, v2.name);
-                            stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
+                // Pop value from tmp stack
+                Value v2 = tmpStack.pop();
 
-                        }else if(!isVariable(v1) && isVariable(v2)){    // Case if ONLY v2 is variable
-                            LLVMGenerator.load_double(v2.name);
-                            String reg2 = "%"+(LLVMGenerator.reg-1);
-                            LLVMGenerator.sub_double(v1.name, reg2);
-                            stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
+                // Check if value is symbol and what symbol it is
+                // ADD case
+                if (v.type == VarType.SYMBOL && v.name.equals("+")) {
+                    switch (checkTypes(v1, v2)){
+                        // INTEGERS
+                        case INT:
+                            // Case for two variables
+                            if(isVariable(v1) && isVariable(v2)){
+                                // Load variable
+                                LLVMGenerator.load_i32(v1.name);
+                                // Get register
+                                String reg1 = "%"+(LLVMGenerator.reg-1);
+                                // Same for second variable
+                                LLVMGenerator.load_i32(v2.name);
+                                String reg2 = "%"+(LLVMGenerator.reg-1);
+                                // Add values
+                                LLVMGenerator.add_i32(reg1, reg2);
+                                stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
 
-                        } else{ //  Case for other vals (normal and registers)
-                            LLVMGenerator.sub_double(v1.name, v2.name);
-                            stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
-                        }
-                        break;
-                    //  REST(ERROR)
-                    default:
-                        error(ctx.getStart().getLine(), "Can't subtract this value");
-                        break;
+                            }else if(isVariable(v1) && !isVariable(v2)){    // Case if v1 is variable
+                                LLVMGenerator.load_i32(v1.name);
+                                String reg1 = "%"+(LLVMGenerator.reg-1);
+                                LLVMGenerator.add_i32(reg1, v2.name);
+                                stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
+
+                            }else if(!isVariable(v1) && isVariable(v2)){    // Case if v2 is variable
+                                LLVMGenerator.load_i32(v2.name);
+                                String reg2 = "%"+(LLVMGenerator.reg-1);
+                                LLVMGenerator.add_i32(v1.name, reg2);
+                                stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
+
+                            } else{ //  Case for other vals (normal and registers)
+                                LLVMGenerator.add_i32(v1.name, v2.name);
+                                stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
+                            }
+                            break;
+
+                        //  DOUBLE
+                        case DOUBLE:
+                            // Case for two variables
+                            if(isVariable(v1) && isVariable(v2)){
+                                // Load variable
+                                LLVMGenerator.load_double(v1.name);
+                                // Get register
+                                String reg1 = "%"+(LLVMGenerator.reg-1);
+                                // Same for second variable
+                                LLVMGenerator.load_double(v2.name);
+                                String reg2 = "%"+(LLVMGenerator.reg-1);
+                                // Add values
+                                LLVMGenerator.add_double(reg1, reg2);
+                                stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
+
+                            }else if(isVariable(v1) && !isVariable(v2)){    // Case if ONLY v1 is variable
+                                LLVMGenerator.load_double(v1.name);
+                                String reg1 = "%"+(LLVMGenerator.reg-1);
+                                LLVMGenerator.add_double(reg1, v2.name);
+                                stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
+
+                            }else if(!isVariable(v1) && isVariable(v2)){    // Case if ONLY v2 is variable
+                                LLVMGenerator.load_double(v2.name);
+                                String reg2 = "%"+(LLVMGenerator.reg-1);
+                                LLVMGenerator.add_double(v1.name, reg2);
+                                stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
+
+                            } else{ //  Case for other vals (normal and registers)
+                                LLVMGenerator.add_double(v1.name, v2.name);
+                                stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
+                            }
+                            break;
+
+                        //  REST(ERROR)
+                        default:
+                            error(ctx.getStart().getLine(), "Can't add this value");
+                            break;
+                    }
                 }
 
-            }
+                // SUB case
+                else if (v.type == VarType.SYMBOL && v.name.equals("-")) {
+                    switch (checkTypes(v1, v2)){
+                        // INTEGERS
+                        case INT:
+                            // Case for two variables
+                            if(isVariable(v1) && isVariable(v2)){
+                                // Load variable
+                                LLVMGenerator.load_i32(v1.name);
+                                // Get register
+                                String reg1 = "%"+(LLVMGenerator.reg-1);
+                                // Same for second variable
+                                LLVMGenerator.load_i32(v2.name);
+                                String reg2 = "%"+(LLVMGenerator.reg-1);
+                                // Add values
+                                LLVMGenerator.sub_i32(reg1, reg2);
+                                stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
 
-            //  ERR case
-            else {
-                error(ctx.getStart().getLine(), "Problem with add/sub!!!");
+                            }else if(isVariable(v1) && !isVariable(v2)){    // Case if v1 is variable
+                                LLVMGenerator.load_i32(v1.name);
+                                String reg1 = "%"+(LLVMGenerator.reg-1);
+                                LLVMGenerator.sub_i32(reg1, v2.name);
+                                stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
+
+                            }else if(!isVariable(v1) && isVariable(v2)){    // Case if v2 is variable
+                                LLVMGenerator.load_i32(v2.name);
+                                String reg2 = "%"+(LLVMGenerator.reg-1);
+                                LLVMGenerator.sub_i32(v1.name, reg2);
+                                stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
+
+                            } else{ //  Case for other vals (normal and registers)
+                                LLVMGenerator.sub_i32(v1.name, v2.name);
+                                stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
+                            }
+                            break;
+                        //  DOUBLE
+                        case DOUBLE:
+                            // Case for two variables
+                            if(isVariable(v1) && isVariable(v2)){
+                                // Load variable
+                                LLVMGenerator.load_double(v1.name);
+                                // Get register
+                                String reg1 = "%"+(LLVMGenerator.reg-1);
+                                // Same for second variable
+                                LLVMGenerator.load_double(v2.name);
+                                String reg2 = "%"+(LLVMGenerator.reg-1);
+                                // Add values
+                                LLVMGenerator.sub_double(reg1, reg2);
+                                stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
+
+                            }else if(isVariable(v1) && !isVariable(v2)){    // Case if ONLY v1 is variable
+                                LLVMGenerator.load_double(v1.name);
+                                String reg1 = "%"+(LLVMGenerator.reg-1);
+                                LLVMGenerator.sub_double(reg1, v2.name);
+                                stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
+
+                            }else if(!isVariable(v1) && isVariable(v2)){    // Case if ONLY v2 is variable
+                                LLVMGenerator.load_double(v2.name);
+                                String reg2 = "%"+(LLVMGenerator.reg-1);
+                                LLVMGenerator.sub_double(v1.name, reg2);
+                                stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
+
+                            } else{ //  Case for other vals (normal and registers)
+                                LLVMGenerator.sub_double(v1.name, v2.name);
+                                stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
+                            }
+                            break;
+                        //  REST(ERROR)
+                        default:
+                            error(ctx.getStart().getLine(), "Can't subtract this value");
+                            break;
+                    }
+
+                }
+
+                //  ERR case
+                else {
+                    error(ctx.getStart().getLine(), "Problem with add/sub!!!");
+                }
             }
         }
+
+
     }
 
     @Override
     public void exitFactor(TODOLangParser.FactorContext ctx) {
 
+        int children = ctx.getChildCount();
         // Check if there is more children in factor
-        if(ctx.getChildCount() > 1){
+        if(children > 1){
             // same start as term
             // Create tmp stack
             Stack<Value> tmpStack = new Stack<Value>();
 
-            // Reverse stack to tmpStack
-            while (!stack.isEmpty()) {
+            // push values from stack equal to num of children
+            for(int i = 0; i < children; i++){
                 tmpStack.push(stack.pop());
             }
 
