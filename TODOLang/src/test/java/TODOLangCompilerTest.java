@@ -5,6 +5,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterEach;
 import java.io.*;
 import java.nio.file.*;
+import java.util.stream.Collectors;
 import static org.junit.jupiter.api.Assertions.*;
 
 public class TODOLangCompilerTest {
@@ -15,6 +16,7 @@ public class TODOLangCompilerTest {
     @BeforeEach
     public void setUpStreams() {
         System.setOut(new PrintStream(outContent));
+        LLVMGenerator.reset();  // Reset LLVM Generator state before each test
     }
 
     @AfterEach
@@ -98,7 +100,7 @@ public class TODOLangCompilerTest {
         String llvmIR = compile(source);
         String output = runLLVM(llvmIR);
         assertEquals("5", output, "Program should print 5");
-        System.err.println("Program output: " + output);
+        System.err.println("Program output: " + output+"\n\n");
     }
 
     @Test
@@ -107,7 +109,72 @@ public class TODOLangCompilerTest {
         String llvmIR = compile(source);
         String output = runLLVM(llvmIR);
         assertEquals("20", output, "Program should print 20");
-        System.err.println("Program output: " + output);
+        System.err.println("Program output: " + output+"\n\n");
+    }
+
+    @Test
+    public void testReadValue() throws Exception {
+        String source = "TODOint x; TODOread x; TODOprint x;";
+        String llvmIR = compile(source);
+        
+        // Print LLVM IR for debugging
+        System.err.println("LLVM IR contents:\n" + llvmIR);
+        
+        // Create a temporary file with test input
+        Path tempDir = Files.createTempDirectory("test");
+        Path irFile = tempDir.resolve("test.ll");
+        Path inputFile = tempDir.resolve("input.txt");
+
+        String input = "42\n";
+
+        // Write input data
+        Files.write(inputFile, input.getBytes());
+        
+        // Write LLVM IR
+        Files.write(irFile, llvmIR.getBytes());
+        
+        // Run with input redirection
+        ProcessBuilder pb = new ProcessBuilder("lli", irFile.toString());
+        pb.redirectInput(inputFile.toFile());
+        Process process = pb.start();
+        
+        // Capture output
+        BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()));
+        String output = reader.readLine();
+        
+        // Wait for process to complete
+        int exitCode = process.waitFor();
+        if (exitCode != 0) {
+            BufferedReader errorReader = new BufferedReader(new InputStreamReader(process.getErrorStream()));
+            String error = errorReader.lines().collect(Collectors.joining("\n"));
+            throw new RuntimeException("lli failed with exit code " + exitCode + ": " + error);
+        }
+        
+        // Cleanup
+        Files.deleteIfExists(irFile);
+        Files.deleteIfExists(inputFile);
+        Files.deleteIfExists(tempDir);
+        
+        assertEquals("42", output, "Program should read and print 42");
+        System.err.println("Program output: " + output+"\n\n");
+    }
+
+    @Test
+    public void testAdd() throws Exception {
+        String source = "TODOint x; x = 1+2+3-4; TODOprint x;";
+        String llvmIR = compile(source);
+        String output = runLLVM(llvmIR);
+        assertEquals("2", output, "Program should print 2");
+        System.err.println("Program output: " + output+"\n\n");
+    }
+
+    @Test
+    public void testMultiply() throws Exception {
+        String source = "TODOint x; x = 1*2*3*4; TODOprint x;";
+        String llvmIR = compile(source);
+        String output = runLLVM(llvmIR);
+        assertEquals("24", output, "Program should print 24");
+        System.err.println("Program output: " + output+"\n\n");
     }
 
 }

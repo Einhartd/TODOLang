@@ -202,7 +202,12 @@ class LLVMGenerator{
       reg++;
    }
 
-
+   // reset (used for tests)
+   static void reset() {
+      header_text = "";
+      main_text = "";
+      reg = 1;
+   }
 
    static String generate(){
       String text = "";
