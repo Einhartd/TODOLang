@@ -18,12 +18,14 @@ class LLVMGenerator{
       reg++;
    }
 
-   static void declare_i32(String id){
-      main_text += "%"+id+" = alloca i32\n";
+   static void declare_i32(){
+      main_text += "%"+reg+" = alloca i32\n";
+      reg++;
    }
 
-   static void declare_double(String id){
-      main_text += "%"+id+" = alloca double\n";
+   static void declare_double(){
+      main_text += "%"+reg+" = alloca double\n";
+      reg++;
    }
 
    static void assign_i32(String id, String value){
@@ -99,8 +101,9 @@ class LLVMGenerator{
 
    // Bool
 
-   static void declare_bool(String id) {
-      main_text += "%" + id + " = alloca i1\n";
+   static void declare_bool() {
+      main_text += "%" + reg + " = alloca i1\n";
+      reg++;
    }
 
    static void assign_bool(String id, String value) {

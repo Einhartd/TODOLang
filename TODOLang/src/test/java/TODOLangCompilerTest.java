@@ -177,4 +177,22 @@ public class TODOLangCompilerTest {
         System.err.println("Program output: " + output+"\n\n");
     }
 
+    @Test
+    public void unaryAddMult() throws Exception {
+        String source = "TODOint x; TODOint y = -6; x = 3+y*y; TODOprint x;";
+        String llvmIR = compile(source);
+        String output = runLLVM(llvmIR);
+        assertEquals("39", output, "Program should print 39");
+        System.err.println("Program output: " + output+"\n\n");
+    }
+
+    @Test
+    public void testCast() throws Exception {
+        String source = "TODOint x; TODOdouble y = 3.14 x = (TODOint) y; TODOprint x;";
+        String llvmIR = compile(source);
+        String output = runLLVM(llvmIR);
+        assertEquals("3", output, "Program should print 3");
+        System.err.println("Program output: " + output+"\n\n");
+    }
+
 }
