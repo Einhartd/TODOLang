@@ -18,6 +18,15 @@ class LLVMGenerator{
       reg++;
    }
 
+   static void printf_bool(String id){
+       load_bool(id);
+       String register = "%"+(reg-1);
+       zext_bool_to_int(register);
+       main_text += "%"+reg+" = call i32 (i8*, ...) @printf(i8* getelementptr inbounds ([4 x i8], [4 x i8]* @strpi, i32 0, i32 0), i32 %"+(reg-1)+")\n";
+       reg++;
+
+   }
+
    static void declare_i32(){
       main_text += "%"+reg+" = alloca i32\n";
       reg++;
@@ -94,6 +103,18 @@ class LLVMGenerator{
    static void fptosi(String id){
       main_text += "%"+reg+" = fptosi double "+id+" to i32\n";
       reg++;
+   }
+
+   static void zext_bool_to_int(String id){
+      main_text += "%"+reg+" = zext i1 "+id+" to i32\n";
+      reg++;
+   }
+
+   static void zext_bool_to_double(String id){
+      main_text += "%"+reg+" = zext i1 "+id+" to i32\n";
+      String register = "%"+reg;
+      reg++;
+      sitofp(register);
    }
 
    //Dodanie funkcjonalności z naszej gramatyki, których wcześniej nie wyłapałem

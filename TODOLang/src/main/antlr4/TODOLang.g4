@@ -17,6 +17,7 @@ statement
     | assignment        // Variable assignment
     | printStatement    // Output statement
     | readStatement     // Input statement
+    | ifStatement      // If statement
     ;
 
 // Print statement - outputs an expression value or variable
@@ -39,6 +40,20 @@ declaration
     : type ID ('=' expression)? ';'
     ;
 
+// If statement with optional else
+ifStatement
+    : 'TODOif' LPAREN condition RPAREN block
+      ('TODOelse' block)?
+    ;
+
+condition
+    : expression
+    ;
+
+block
+    : '{' statement* '}'
+    ;
+
 // Supported data types
 type
     : INTEGER_TYPE    // Integer type (TODOint)
@@ -58,12 +73,12 @@ expression
 
 // Equality operators (==, !=) - precedence level 1
 equality
-    : comparison ( (EQUAL | NOT_EQUAL) comparison )*
+    : comparison ( (EQUAL | NOT_EQUAL) comparison )?
     ;
 
 // Comparison operators (>, <, >=, <=) - precedence level 2
 comparison
-    : term ( (GREATER | LESS | GREATER_EQUAL | LESS_EQUAL) term )*
+    : term ( (GREATER | LESS | GREATER_EQUAL | LESS_EQUAL) term )?
     ;
 
 // Addition and subtraction (+, -) - precedence level 3

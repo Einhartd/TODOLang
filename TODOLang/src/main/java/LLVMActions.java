@@ -1,7 +1,6 @@
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Stack;
-import java.util.function.Consumer;
+
 
 // enum for storing types of variables and variables itself
 enum VarType{
@@ -35,14 +34,29 @@ public class LLVMActions extends TODOLangBaseListener{
     Stack<VarType> typeStack = new Stack<VarType>();
 
 
-    //  Helper method to check variable register and type
-
+    //  Helper method to check variable register
     public String getVarRegister(String varName) {
         return variables.get(varName).name;
     }
 
+    //  Helper method to get variable type
     public VarType getVarType(String varName) {
         return variables.get(varName).type;
+    }
+
+    // Prepares value (number, reg and variable)
+    private String loadValue(Value value, String type) {
+        if (isVariable(value)) {
+            if (type.equals("i32")) {
+                LLVMGenerator.load_i32(getVarRegister(value.name));
+            } else if (type.equals("double")) {
+                LLVMGenerator.load_double(getVarRegister(value.name));
+            } else {
+                LLVMGenerator.load_bool(getVarRegister(value.name));
+            }
+            return "%" + (LLVMGenerator.reg - 1);
+        }
+        return value.name;
     }
 
 
@@ -51,9 +65,9 @@ public class LLVMActions extends TODOLangBaseListener{
     // returns normal Vartype if two values are the same
     // returns Vartype UNKNOWN if they are different (no promotion)
 
-
+    // Resolve actual types, handling variable lookups (for 2 values)
     public VarType checkTypes(Value v1, Value v2) {
-        // Resolve actual types, handling variable lookups
+
         VarType resolvedType1 = resolveType(v1);
         VarType resolvedType2 = resolveType(v2);
 
@@ -127,9 +141,9 @@ public class LLVMActions extends TODOLangBaseListener{
             }
             // If primary is a boolean value
             else if (ctx.TRUE() != null) {
-                value = new Value(ctx.TRUE().getText(), VarType.BOOL);
+                value = new Value("1", VarType.BOOL);
             } else if (ctx.FALSE() != null) {
-                value = new Value(ctx.FALSE().getText(), VarType.BOOL);
+                value = new Value("0", VarType.BOOL);
             }
             // If primary is null
             else if (ctx.NULL() != null) {
@@ -265,7 +279,6 @@ public class LLVMActions extends TODOLangBaseListener{
     }
 
 
-
     // Handles unary operations such as negation and logical NOT
     @Override
     public void exitUnary(TODOLangParser.UnaryContext ctx) {
@@ -338,9 +351,6 @@ public class LLVMActions extends TODOLangBaseListener{
         }
     }
 
-
-
-
     // Handles type casts of variables
     @Override
     public void exitTypeCast(TODOLangParser.TypeCastContext ctx) {
@@ -363,6 +373,16 @@ public class LLVMActions extends TODOLangBaseListener{
                 loadValue(value, "i32");
                 LLVMGenerator.sitofp("%" + (LLVMGenerator.reg - 1));
                 stack.push(new Value("%" + (LLVMGenerator.reg - 1), VarType.DOUBLE));
+            } else if (sourceType == VarType.BOOL && targetType == VarType.INT) {
+                // Load bool variable and cast to int
+                loadValue(value, "bool");
+                LLVMGenerator.zext_bool_to_int("%" + (LLVMGenerator.reg - 1));
+                stack.push(new Value("%" + (LLVMGenerator.reg - 1), VarType.INT));
+            } else if (sourceType == VarType.BOOL && targetType == VarType.DOUBLE) {
+                // Load bool variable and cast to double
+                loadValue(value, "bool");
+                LLVMGenerator.zext_bool_to_double("%" + (LLVMGenerator.reg - 1));
+                stack.push(new Value("%" + (LLVMGenerator.reg - 1), VarType.DOUBLE));
             }
         } else {
             error(ctx.getStart().getLine(), "Cannot cast this value");
@@ -382,6 +402,9 @@ public class LLVMActions extends TODOLangBaseListener{
                     break;
                 case DOUBLE:
                     LLVMGenerator.printf_double(getVarRegister(variableName));
+                    break;
+                case BOOL:
+                    LLVMGenerator.printf_bool(getVarRegister(variableName));
                     break;
                 default:
                     error(ctx.getStart().getLine(), "Cannot print this type of variable");
@@ -629,7 +652,7 @@ public class LLVMActions extends TODOLangBaseListener{
 
 
     @Override
-public void exitFactor(TODOLangParser.FactorContext ctx) {
+    public void exitFactor(TODOLangParser.FactorContext ctx) {
     int numChildren = ctx.getChildCount();
 
     if (numChildren > 1) {
@@ -665,7 +688,7 @@ public void exitFactor(TODOLangParser.FactorContext ctx) {
     }
 }
 
-private void performMultiplication(Value v1, Value v2, TODOLangParser.FactorContext ctx) {
+    private void performMultiplication(Value v1, Value v2, TODOLangParser.FactorContext ctx) {
     switch (checkTypes(v1, v2)) {
         case INT:
             generateMultiplicationCode(v1, v2, "i32");
@@ -679,7 +702,7 @@ private void performMultiplication(Value v1, Value v2, TODOLangParser.FactorCont
     }
 }
 
-private void performDivision(Value v1, Value v2, TODOLangParser.FactorContext ctx) {
+    private void performDivision(Value v1, Value v2, TODOLangParser.FactorContext ctx) {
     switch (checkTypes(v1, v2)) {
         case INT:
             generateDivisionCode(v1, v2, "i32");
@@ -693,7 +716,7 @@ private void performDivision(Value v1, Value v2, TODOLangParser.FactorContext ct
     }
 }
 
-private void generateMultiplicationCode(Value v1, Value v2, String type) {
+    private void generateMultiplicationCode(Value v1, Value v2, String type) {
     String reg1 = loadValue(v1, type);
     String reg2 = loadValue(v2, type);
     if (type.equals("i32")) {
@@ -704,7 +727,7 @@ private void generateMultiplicationCode(Value v1, Value v2, String type) {
     stack.push(new Value("%" + (LLVMGenerator.reg - 1), VarType.INT));
 }
 
-private void generateDivisionCode(Value v1, Value v2, String type) {
+    private void generateDivisionCode(Value v1, Value v2, String type) {
     String reg1 = loadValue(v1, type);
     String reg2 = loadValue(v2, type);
     if (type.equals("i32")) {
@@ -715,20 +738,130 @@ private void generateDivisionCode(Value v1, Value v2, String type) {
     stack.push(new Value("%" + (LLVMGenerator.reg - 1), VarType.INT));
 }
 
-private String loadValue(Value value, String type) {
-    if (isVariable(value)) {
-        if (type.equals("i32")) {
-            LLVMGenerator.load_i32(getVarRegister(value.name));
-        } else if (type.equals("double")) {
-            LLVMGenerator.load_double(getVarRegister(value.name));
-        } else {
-            LLVMGenerator.load_bool(getVarRegister(value.name));
-        }
-        return "%" + (LLVMGenerator.reg - 1);
-    }
-    return value.name;
-}
 
+    @Override
+    public void enterComparison(TODOLangParser.ComparisonContext ctx) {
+        if(ctx.getChildCount() > 1){
+            if (ctx.GREATER() != null) {
+                stack.push(new Value(">", VarType.SYMBOL));
+            } else if(ctx.GREATER_EQUAL() != null){
+                stack.push(new Value(">=", VarType.SYMBOL));
+            } else if(ctx.LESS() != null){
+                stack.push(new Value("<", VarType.SYMBOL));
+            } else if(ctx.LESS_EQUAL() != null){
+                stack.push(new Value("<=", VarType.SYMBOL));
+            } else {
+                error(ctx.getStart().getLine(), "Invalid comparison operator");
+            }
+        }
+    }
+
+    @Override
+    public void exitComparison(TODOLangParser.ComparisonContext ctx) {
+        int numChildren = ctx.getChildCount();
+        if(numChildren > 1){
+            Stack<Value> tempStack = new Stack<>();
+
+            for (int i = 0; i < numChildren; i++) {
+                tempStack.push(stack.pop());
+            }
+            Value operator = tempStack.pop();
+            Value v1 = tempStack.pop();
+            Value v2 = tempStack.pop();
+
+            if(operator.type == VarType.SYMBOL){
+                performComparison(v1, v2, operator, ctx);
+            }else {
+                error(ctx.getStart().getLine(), "Expected an operator");
+            }
+
+        }
+    }
+
+    private void performComparison(Value v1, Value v2, Value operator, TODOLangParser.ComparisonContext ctx) {
+        switch (checkTypes(v1, v2)) {
+            case INT:
+                generateComparisonCode(v1, v2, operator, "i32");
+                break;
+            case DOUBLE:
+                generateComparisonCode(v1, v2, operator, "double");
+                break;
+            default:
+                error(ctx.getStart().getLine(), "Invalid types for comparison");
+                break;
+        }
+    }
+
+    private void generateComparisonCode(Value v1, Value v2, Value operator, String type) {
+        String reg1 = loadValue(v1, type);
+        String reg2 = loadValue(v2, type);
+        if (type.equals("i32")) {
+            LLVMGenerator.cmp_i32(operator.name, reg1, reg2);
+        } else {
+            LLVMGenerator.cmp_double(operator.name, reg1, reg2);
+        }
+        stack.push(new Value("%" + (LLVMGenerator.reg - 1), VarType.INT));
+    }
+
+    @Override
+    public void enterEquality(TODOLangParser.EqualityContext ctx) {
+        if(ctx.getChildCount() > 1){
+            if (ctx.EQUAL() != null) {
+                stack.push(new Value("==", VarType.SYMBOL));
+            } else if(ctx.NOT_EQUAL() != null){
+                stack.push(new Value("!=", VarType.SYMBOL));
+            } else {
+                error(ctx.getStart().getLine(), "Invalid equality operator");
+            }
+        }
+    }
+
+    @Override
+    public void exitEquality(TODOLangParser.EqualityContext ctx) {
+        int numChildren = ctx.getChildCount();
+        if (numChildren > 1) {
+            Stack<Value> tempStack = new Stack<>();
+
+            for (int i = 0; i < numChildren; i++) {
+                tempStack.push(stack.pop());
+            }
+            Value operator = tempStack.pop();
+            Value v1 = tempStack.pop();
+            Value v2 = tempStack.pop();
+
+            if (operator.type == VarType.SYMBOL) {
+                performEquality(v1, v2, operator, ctx);
+            } else {
+                error(ctx.getStart().getLine(), "Expected an operator");
+            }
+
+        }
+    }
+
+    private void performEquality(Value v1, Value v2, Value operator, TODOLangParser.EqualityContext ctx) {
+        switch (checkTypes(v1, v2)) {
+            case INT:
+                generateEqualityCode(v1, v2, operator, "i32");
+                break;
+            case DOUBLE:
+                generateEqualityCode(v1, v2, operator, "double");
+                break;
+            default:
+                error(ctx.getStart().getLine(), "Invalid types for equality");
+                break;
+        }
+    }
+
+    private void generateEqualityCode(Value v1, Value v2, Value operator, String type) {
+        String reg1 = loadValue(v1, type);
+        String reg2 = loadValue(v2, type);
+        if (type.equals("i32")) {
+            LLVMGenerator.cmp_i32(operator.name, reg1, reg2);
+        } else {
+            LLVMGenerator.cmp_double(operator.name, reg1, reg2);
+        }
+        stack.push(new Value("%" + (LLVMGenerator.reg - 1), VarType.INT));
+    }
 
 
 

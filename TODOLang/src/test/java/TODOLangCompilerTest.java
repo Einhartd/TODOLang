@@ -195,4 +195,84 @@ public class TODOLangCompilerTest {
         System.err.println("Program output: " + output+"\n\n");
     }
 
+    @Test
+    public void testBool() throws Exception {
+        String source = "TODObool x = true; TODOint y = (TODOint)x; TODOprint y;";
+        String llvmIR = compile(source);
+        String output = runLLVM(llvmIR);
+        assertEquals("1", output, "Program should print 1");
+        System.err.println("Program output: " + output + "\n\n");
+    }
+
+    @Test
+    public void testBoolToDouble() throws Exception {
+        String source = "TODObool x = false; TODOdouble y = (TODOdouble)x; TODOprint y;";
+        String llvmIR = compile(source);
+        String output = runLLVM(llvmIR);
+        assertEquals("0.000000", output, "Program should print 0");
+        System.err.println("Program output: " + output + "\n\n");
+    }
+
+    @Test
+    public void testBoolPrint() throws Exception {
+        String source = "TODObool x = true; TODOprint x;";
+        String llvmIR = compile(source);
+        String output = runLLVM(llvmIR);
+        assertEquals("1", output, "Program should print 1");
+        System.err.println("Program output: " + output + "\n\n");
+    }
+
+    @Test
+    public void testGreaterThan() throws Exception {
+        String source = "TODOint x = 3; TODOint y = 2; TODObool z = x > y; TODOprint z;";
+        String llvmIR = compile(source);
+        String output = runLLVM(llvmIR);
+        assertEquals("1", output, "Program should print 1");
+        System.err.println("Program output: " + output + "\n\n");
+    }
+
+    @Test
+    public void testGreaterEqual() throws Exception {
+        String source = "TODOint x = 3; TODOint y = 3; TODObool z = x >= y; TODOprint z;";
+        String llvmIR = compile(source);
+        String output = runLLVM(llvmIR);
+        assertEquals("1", output, "Program should print 1");
+        System.err.println("Program output: " + output + "\n\n");
+    }
+
+    @Test
+    public void testLessThan() throws Exception {
+        String source = "TODOint x = 2; TODOint y = 3; TODObool z = x < y; TODOprint z;";
+        String llvmIR = compile(source);
+        String output = runLLVM(llvmIR);
+        assertEquals("1", output, "Program should print 1");
+        System.err.println("Program output: " + output + "\n\n");
+    }
+
+    @Test
+    public void testLessEqual() throws Exception {
+        String source = "TODOint x = 3; TODOint y = 3; TODObool z = x <= y; TODOprint z;";
+        String llvmIR = compile(source);
+        String output = runLLVM(llvmIR);
+        assertEquals("1", output, "Program should print 1");
+        System.err.println("Program output: " + output + "\n\n");
+    }
+
+    @Test
+    public void testEquals() throws Exception {
+        String source = "TODOint x = 3; TODOint y = 3; TODObool z = x == y; TODOprint z;";
+        String llvmIR = compile(source);
+        String output = runLLVM(llvmIR);
+        assertEquals("1", output, "Program should print 1");
+        System.err.println("Program output: " + output + "\n\n");
+    }
+
+    @Test
+    public void testNotEquals() throws Exception {
+        String source = "TODOint x = 3; TODOint y = 3; TODObool z = x != y; TODOprint z;";
+        String llvmIR = compile(source);
+        String output = runLLVM(llvmIR);
+        assertEquals("0", output, "Program should print 0");
+        System.err.println("Program output: " + output + "\n\n");
+    }
 }
