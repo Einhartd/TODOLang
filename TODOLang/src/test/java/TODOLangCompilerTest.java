@@ -42,6 +42,10 @@ public class TODOLangCompilerTest {
 
         return LLVMGenerator.generate();
     }
+    
+    private String readSourceFromFile(String filePath) throws IOException {
+        return Files.readString(Paths.get(filePath));
+    }
 
     private String runLLVM(String llvmIR) throws Exception {
         // Write IR to temporary file
@@ -273,6 +277,50 @@ public class TODOLangCompilerTest {
         String llvmIR = compile(source);
         String output = runLLVM(llvmIR);
         assertEquals("0", output, "Program should print 0");
+        System.err.println("Program output: " + output + "\n\n");
+    }
+
+    @Test
+    public void testIf() throws Exception {
+        String source = "TODOint x = 3; TODOif (x == 3) { TODOprint x; }";
+        String llvmIR = compile(source);
+        String output = runLLVM(llvmIR);
+        assertEquals("3", output, "Program should print 3");
+        System.err.println("Program output: " + output + "\n\n");
+    }
+
+    @Test
+    public void testNotIf() throws Exception {
+        String source = "TODOint x = 3; TODOif (x < 3) { x = 5; } TODOprint x;";
+        String llvmIR = compile(source);
+        String output = runLLVM(llvmIR);
+        assertEquals("3", output, "Program should print 3");
+        System.err.println("Program output: " + output + "\n\n");
+    }
+
+    @Test
+    public void testElse() throws Exception {
+        String source = "TODOint x = 3; TODOif (x < 3) { x = 5; } else { x = 2; } TODOprint x;";
+        String llvmIR = compile(source);
+        String output = runLLVM(llvmIR);
+        assertEquals("2", output, "Program should print 2");
+        System.err.println("Program output: " + output + "\n\n");
+    }
+
+    @Test
+    public void multipleIf() throws Exception {
+        // Create test file directory if it doesn't exist
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+        
+        // Create test file with source code
+        Path testFile = testDir.resolve("/home/oliwier/Repos/jfik/TODOLang/src/test/test_code/multipleIf.todo");
+        
+        // Read source from file
+        String source = readSourceFromFile(testFile.toString());
+        String llvmIR = compile(source);
+        String output = runLLVM(llvmIR);
+        assertEquals("6", output, "Program should print 6");
         System.err.println("Program output: " + output + "\n\n");
     }
 }

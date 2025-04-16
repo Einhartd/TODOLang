@@ -17,7 +17,7 @@ statement
     | assignment        // Variable assignment
     | printStatement    // Output statement
     | readStatement     // Input statement
-    | ifStatement      // If statement
+    | conditional     // If statement
     ;
 
 // Print statement - outputs an expression value or variable
@@ -41,9 +41,24 @@ declaration
     ;
 
 // If statement with optional else
+conditional
+    : ifStatement (elseStatement)?
+    ;
+
 ifStatement
-    : 'TODOif' LPAREN condition RPAREN block
-      ('TODOelse' block)?
+    : IF LPAREN condition RPAREN ifBlock
+    ;
+
+elseStatement
+    : ELSE elseBlock
+    ;
+
+ifBlock
+    : block
+    ;
+
+elseBlock
+    : block
     ;
 
 condition
@@ -139,6 +154,10 @@ BOOL_TYPE: 'TODObool' ;
 // I/O keywords
 PRINT: 'TODOprint' ;
 READ: 'TODOread' ;
+
+// IF keyword
+IF: 'TODOif' ;
+ELSE: 'TODOelse' ;
 
 // Symbols and operators
 LPAREN : '(' ;

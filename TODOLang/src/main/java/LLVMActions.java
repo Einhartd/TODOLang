@@ -800,7 +800,7 @@ public class LLVMActions extends TODOLangBaseListener{
         } else {
             LLVMGenerator.cmp_double(operator.name, reg1, reg2);
         }
-        stack.push(new Value("%" + (LLVMGenerator.reg - 1), VarType.INT));
+        stack.push(new Value("%" + (LLVMGenerator.reg - 1), VarType.BOOL));
     }
 
     @Override
@@ -860,10 +860,73 @@ public class LLVMActions extends TODOLangBaseListener{
         } else {
             LLVMGenerator.cmp_double(operator.name, reg1, reg2);
         }
-        stack.push(new Value("%" + (LLVMGenerator.reg - 1), VarType.INT));
+        stack.push(new Value("%" + (LLVMGenerator.reg - 1), VarType.BOOL));
     }
 
 
+    // IFS
+    @Override
+    public void enterConditional(TODOLangParser.ConditionalContext ctx) {
+        // Check number of children
+        //  1: if (push "if" to stack)
+        //  2: if (push "else" to stack)
+        if (ctx.getChildCount() == 1) {
+            stack.push(new Value("if", VarType.SYMBOL));
+        } else if (ctx.getChildCount() == 2) {
+            stack.push(new Value("if-else", VarType.SYMBOL));
+        } else {
+            error(ctx.getStart().getLine(), "Invalid number of children (problem with if statement)");
+        }
+    }
+
+    @Override
+    public void exitConditional(TODOLangParser.ConditionalContext ctx) {
+        // Start end section of if conditional
+        LLVMGenerator.start_section("end");
+    }
+
+    @Override
+    public void exitCondition(TODOLangParser.ConditionContext ctx) {
+        // Pop compare register from stack
+        Value compare = stack.pop();
+        // Pop condition register from stack
+        Value condition = stack.pop();
+        // Check for if or if-else and generate br code
+        switch (condition.name) {
+            case "if":
+                LLVMGenerator.cond_start_if(loadValue(compare, "bool"));
+                break;
+            case "if-else":
+                LLVMGenerator.cond_start_if_else(loadValue(compare, "bool"));
+                break;
+            default:
+                error(ctx.getStart().getLine(), "Invalid conditional");
+        }
+    }
+
+    @Override
+    public void enterIfBlock(TODOLangParser.IfBlockContext ctx) {
+        // Start if section of if conditional
+        LLVMGenerator.start_section("true");
+    }
+
+    @Override
+    public void exitIfBlock(TODOLangParser.IfBlockContext ctx) {
+        // End if section of if conditional
+        LLVMGenerator.break_section("end");
+    }
+
+    @Override
+    public void enterElseBlock(TODOLangParser.ElseBlockContext ctx) {
+        // Start else section of if conditional
+        LLVMGenerator.start_section("false");
+    }
+
+    @Override
+    public void exitElseBlock(TODOLangParser.ElseBlockContext ctx) {
+        // End else section of if conditional
+        LLVMGenerator.break_section("end");
+    }
 
 //  END OF CLASS
 }

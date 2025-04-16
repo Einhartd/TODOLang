@@ -1,8 +1,57 @@
+import java.util.Stack;
+
+// class for breaker used in conditionals and loops
+class Breaker{
+   // label of the breaker (its practically number)
+   String label;
+   int counter;
+   Breaker(String label, int counter){
+      this.label = label;
+      this.counter = counter;
+   }
+}
+
 class LLVMGenerator{
-   
+
    static String header_text = "";
    static String main_text = "";
    static int reg = 1;
+
+   // used for breakers
+   static int br = 0;
+   static Stack<Breaker> breakers = new Stack<>();
+
+   static void cond_start_if(String id){
+       // lLvm code for if
+       main_text += "br i1 "+id+", label %true"+br+", label %end"+br+"\n";
+       //   push breaker to stack and set counter (3 for if)
+       breakers.push(new Breaker(String.valueOf(br), 3));
+       br++;
+   }
+
+   static void cond_start_if_else(String id){
+       // lLvm code for if-else
+       main_text += "br i1 "+id+", label %true"+br+", label %false"+br+"\n";
+       //   push breaker to stack and set counter (5 for if-else)
+       breakers.push(new Breaker(String.valueOf(br), 5));
+       br++;
+   }
+
+   static void start_section(String text){
+      Breaker breaker = breakers.pop();
+      main_text += text+breaker.label+":\n";
+      breaker.counter--;
+      if(breaker.counter > 0){breakers.push(breaker);}
+      // If breaker was used we can use its number again
+      //else{br--;}
+   }
+
+   static void break_section(String text){
+      Breaker breaker = breakers.pop();
+      main_text += "br label %"+text+breaker.label+"\n";
+      breaker.counter--;
+      breakers.push(breaker);
+   }
 
    static void printf_i32(String id){
       main_text += "%"+reg+" = load i32, i32* %"+id+"\n";
