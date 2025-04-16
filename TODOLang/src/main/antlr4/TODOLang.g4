@@ -17,7 +17,16 @@ statement
     | assignment        // Variable assignment
     | printStatement    // Output statement
     | readStatement     // Input statement
-    | conditional     // If statement
+    | conditional       // If statement
+    | loop
+    ;
+
+loop
+    : LOOP LPAREN loopCondition RPAREN loopBlock
+    ;
+
+loopCondition
+    : primary
     ;
 
 // Print statement - outputs an expression value or variable
@@ -51,6 +60,10 @@ ifStatement
 
 elseStatement
     : ELSE elseBlock
+    ;
+
+loopBlock
+    : block
     ;
 
 ifBlock
@@ -158,6 +171,9 @@ READ: 'TODOread' ;
 // IF keyword
 IF: 'TODOif' ;
 ELSE: 'TODOelse' ;
+
+// LOOP keyword
+LOOP: 'TODOloop' ;
 
 // Symbols and operators
 LPAREN : '(' ;

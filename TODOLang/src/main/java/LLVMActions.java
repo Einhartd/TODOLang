@@ -59,6 +59,10 @@ public class LLVMActions extends TODOLangBaseListener{
         return value.name;
     }
 
+    public boolean variableExists(String varName) {
+        return variables.containsKey(varName);
+    }
+
 
     // CODE TO HANDLE TYPE CHECKING OF TWO VALUES
     // method used to check types of two values (used in arithmetic)
@@ -152,7 +156,7 @@ public class LLVMActions extends TODOLangBaseListener{
             // If primary is a variable
             else if (ctx.ID() != null) {
                 String variableName = ctx.ID().getText();
-                if (variables.containsKey(variableName)) {
+                if (variableExists(variableName)) {
                     value = new Value(variableName, VarType.VARIABLE);
                 } else {
                     error(ctx.getStart().getLine(), "Variable " + variableName + " is not declared");
@@ -173,7 +177,7 @@ public class LLVMActions extends TODOLangBaseListener{
     public void exitAssignment(TODOLangParser.AssignmentContext ctx){
         String variableName = ctx.ID().getText();
         //Check if variable was declared before (check for key in hashmap)
-        if(variables.containsKey(variableName)){
+        if(variableExists(variableName)){
             //  If true then get value from stack and check if it is the same type
             Value value = stack.pop();
             VarType variableType = variables.get(variableName).type;
@@ -224,7 +228,7 @@ public class LLVMActions extends TODOLangBaseListener{
         // Get type, ID, and check if variable was declared before
         VarType type = typeStack.pop();
         String variableName = ctx.ID().getText();
-        if(!variables.containsKey(variableName)){
+        if(!variableExists(variableName)){
             // Declare variable in relation to type
             switch(type){
                 case DOUBLE:
@@ -393,7 +397,7 @@ public class LLVMActions extends TODOLangBaseListener{
     public void exitPrintStatement(TODOLangParser.PrintStatementContext ctx) {
         String variableName = ctx.ID().getText();
 
-        if (variables.containsKey(variableName)) {
+        if (variableExists(variableName)) {
             VarType variableType = variables.get(variableName).type;
 
             switch (variableType) {
@@ -419,7 +423,7 @@ public class LLVMActions extends TODOLangBaseListener{
     public void exitReadStatement(TODOLangParser.ReadStatementContext ctx) {
         String variableName = ctx.ID().getText();
 
-        if (variables.containsKey(variableName)) {
+        if (variableExists(variableName)) {
             VarType variableType = variables.get(variableName).type;
 
             switch (variableType) {
@@ -927,6 +931,76 @@ public class LLVMActions extends TODOLangBaseListener{
         // End else section of if conditional
         LLVMGenerator.break_section("end");
     }
+
+    // FORS (might require changes)
+    @Override
+    public void enterLoop(TODOLangParser.LoopContext ctx) {
+        //  Alloc counter
+        LLVMGenerator.declare_i32();
+        //  Initialize counter to 0
+        LLVMGenerator.assign_i32(String.valueOf(LLVMGenerator.reg-1), "0");
+        //  Push counter to stack
+        stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
+        //  Add breaker to loop condition
+        LLVMGenerator.break_section_loop("loop_condition");
+    }
+
+    @Override
+    public void enterLoopCondition(TODOLangParser.LoopConditionContext ctx) {
+        //  Start section
+        LLVMGenerator.start_section("loop_condition");
+    }
+
+    @Override
+    public void exitLoopCondition(TODOLangParser.LoopConditionContext ctx) {
+        // Pop value
+        Value value = stack.pop();
+        // Pop counter
+        Value counter = stack.pop();
+        String counterId = counter.name.substring(1);
+        // Check type
+        if (value.type == VarType.INT) {
+            // Load counter
+            LLVMGenerator.load_i32(counterId);
+            //  Compare counter to value
+            LLVMGenerator.cmp_i32("<", "%"+(LLVMGenerator.reg-1), loadValue(value, "i32"));
+            //  Prepare br llvm
+            LLVMGenerator.cond_break_loop("%"+(LLVMGenerator.reg-1));
+            //  Push counter back to stack
+            stack.push(counter);
+        } else {
+            error(ctx.getStart().getLine(), "Invalid type for loop condition");
+        }
+    }
+
+    @Override
+    public void enterLoopBlock(TODOLangParser.LoopBlockContext ctx) {
+        //  Start loop_body section
+        LLVMGenerator.start_section("loop_body");
+    }
+
+    @Override
+    public void exitLoopBlock(TODOLangParser.LoopBlockContext ctx) {
+        //  Pop counter
+        Value counter = stack.pop();
+        //  Counters name i e.g. %1 but our load methods add % before so we need to change that
+        //  Probably it should be changed in LLVMGenerator
+        String counterId = counter.name.substring(1);
+        //  Load counter
+        LLVMGenerator.load_i32(counterId);
+        //  add 1 to counter
+        LLVMGenerator.add_i32("%"+(LLVMGenerator.reg-1), "1");
+        // store new value in counter
+        LLVMGenerator.assign_i32(counterId, "%"+(LLVMGenerator.reg-1));
+        //  break section
+        LLVMGenerator.break_section("loop_condition");
+    }
+
+    @Override
+    public void exitLoop(TODOLangParser.LoopContext ctx) {
+        LLVMGenerator.start_section("loop_exit");
+    }
+
 
 //  END OF CLASS
 }

@@ -46,6 +46,20 @@ class LLVMGenerator{
       //else{br--;}
    }
 
+   static void break_section_loop(String text){
+       main_text += "br label %"+text+br+"\n";
+       //   init breaker for loops
+       breakers.push(new Breaker(String.valueOf(br), 5));
+       br++;
+   }
+
+   static void cond_break_loop(String cmpReg){
+      Breaker breaker = breakers.pop();
+      main_text += "br i1 "+cmpReg+", label %loop_body"+breaker.label+", label %loop_exit"+breaker.label+"\n";
+      breaker.counter--;
+      if(breaker.counter > 0){breakers.push(breaker);}
+   }
+
    static void break_section(String text){
       Breaker breaker = breakers.pop();
       main_text += "br label %"+text+breaker.label+"\n";
@@ -86,6 +100,7 @@ class LLVMGenerator{
       reg++;
    }
 
+   // This % probably should be changed for scopes
    static void assign_i32(String id, String value){
       main_text += "store i32 "+value+", i32* %"+id+"\n";
    }

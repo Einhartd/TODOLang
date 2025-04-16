@@ -1,0 +1,8 @@
+TODOint x = 10;
+TODOint y = 5;
+TODOloop (10) {
+    TODOloop (5) {
+        x = x + y;
+    }
+}
+TODOprint x;

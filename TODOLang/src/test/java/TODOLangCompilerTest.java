@@ -314,7 +314,7 @@ public class TODOLangCompilerTest {
         Files.createDirectories(testDir);
         
         // Create test file with source code
-        Path testFile = testDir.resolve("/home/oliwier/Repos/jfik/TODOLang/src/test/test_code/multipleIf.todo");
+        Path testFile = testDir.resolve("multipleIf.todo");
         
         // Read source from file
         String source = readSourceFromFile(testFile.toString());
@@ -323,4 +323,33 @@ public class TODOLangCompilerTest {
         assertEquals("6", output, "Program should print 6");
         System.err.println("Program output: " + output + "\n\n");
     }
+
+    @Test
+    public void loopTest() throws Exception {
+        String source = "TODOint x= 1; TODOloop(3) { x = x + 1; } TODOprint x;";
+        String llvmIR = compile(source);
+        String output = runLLVM(llvmIR);
+        assertEquals("4", output, "Program should print 4");
+        System.err.println("Program output: " + output + "\n\n");
+    }
+
+    @Test
+    public void nestedLoopsTest() throws Exception {
+        // Create test file directory if it doesn't exist
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+
+        // Create test file with source code
+        Path testFile = testDir.resolve("nestedLoops.todo");
+
+        // Read source from file
+        String source = readSourceFromFile(testFile.toString());
+        String llvmIR = compile(source);
+        String output = runLLVM(llvmIR);
+        assertEquals("260", output, "Program should print 260");
+        System.err.println("Program output: " + output + "\n\n");
+    }
+
+
+
 }
