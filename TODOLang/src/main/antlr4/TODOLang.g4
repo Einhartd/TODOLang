@@ -82,12 +82,14 @@ block
     : '{' statement* '}'
     ;
 
-// Supported data types
+// Zmieniona reguła (Float64 i Float32)
 type
-    : INTEGER_TYPE    // Integer type (TODOint)
-    | DOUBLE_TYPE     // Floating-point type (TODOdouble)
-    | BOOL_TYPE       // Boolean type (TODObool)
+    : INTEGER_TYPE      // TODOint
+    | DOUBLE_TYPE       // TODOdouble (Float64)
+    | FLOAT_TYPE        // TODOfloat (Float32)
+    | BOOL_TYPE         // TODObool
     ;
+
 
 /*
  * EXPRESSION GRAMMAR
@@ -97,7 +99,19 @@ type
 
 // Expression is the top-level expression rule
 expression
-    : equality ;
+     : logicOr ;
+
+logicOr
+    : logicXor (OR logicXor)*
+    ;
+
+logicXor
+    : logicAnd (XOR logicAnd)*
+    ;
+
+logicAnd
+    : equality (AND equality)*
+    ;
 
 // Equality operators (==, !=) - precedence level 1
 equality
@@ -162,6 +176,7 @@ MULTI_LINE_COMMENT: '/TODO' .*? 'TODO/' -> skip;      // Multi-line comment
 // Type keywords
 INTEGER_TYPE: 'TODOint' ;
 DOUBLE_TYPE: 'TODOdouble' ;
+FLOAT_TYPE: 'TODOfloat' ; //Nowy token do float
 BOOL_TYPE: 'TODObool' ;
 
 // I/O keywords
@@ -188,6 +203,11 @@ NOT : '!' ;
 FALSE: 'false' ;
 TRUE: 'true' ;
 NULL: 'null' ;
+
+// logical operators
+AND : '&&' ;
+OR  : '||' ;
+XOR : '^' ;
 
 // Comparison operators
 EQUAL: '==' ;

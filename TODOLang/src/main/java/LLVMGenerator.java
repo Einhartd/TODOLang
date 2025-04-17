@@ -100,6 +100,11 @@ class LLVMGenerator{
       reg++;
    }
 
+   static void declare_float() {
+      main_text += "%" + reg + " = alloca float\n";
+      reg++;
+   }
+
    // This % probably should be changed for scopes
    static void assign_i32(String id, String value){
       main_text += "store i32 "+value+", i32* %"+id+"\n";
@@ -109,6 +114,9 @@ class LLVMGenerator{
       main_text += "store double "+value+", double* %"+id+"\n";
    }
 
+   static void assign_float(String id, String value) {
+      main_text += "store float " + value + ", float* %" + id + "\n";
+   }
 
    static void load_i32(String id){
       main_text += "%"+reg+" = load i32, i32* %"+id+"\n";
@@ -117,6 +125,11 @@ class LLVMGenerator{
 
    static void load_double(String id){
       main_text += "%"+reg+" = load double, double* %"+id+"\n";
+      reg++;
+   }
+
+   static void load_float(String id) {
+      main_text += "%" + reg + " = load float, float* %" + id + "\n";
       reg++;
    }
 
@@ -159,6 +172,27 @@ class LLVMGenerator{
       main_text += "%"+reg+" = fdiv double "+val1+", "+val2+"\n";
    }
 
+   // Operacje na float
+   static void add_float(String val1, String val2) {
+      main_text += "%" + reg + " = fadd float " + val1 + ", " + val2 + "\n";
+      reg++;
+   }
+
+   static void sub_float(String val1, String val2) {
+      main_text += "%" + reg + " = fsub float " + val1 + ", " + val2 + "\n";
+      reg++;
+   }
+
+   static void mult_float(String val1, String val2) {
+      main_text += "%" + reg + " = fmul float " + val1 + ", " + val2 + "\n";
+      reg++;
+   }
+
+   static void div_float(String val1, String val2) {
+      main_text += "%" + reg + " = fdiv float " + val1 + ", " + val2 + "\n";
+      reg++;
+   }
+
    static void sitofp(String id){
       main_text += "%"+reg+" = sitofp i32 "+id+" to double\n";
       reg++;
@@ -180,6 +214,44 @@ class LLVMGenerator{
       reg++;
       sitofp(register);
    }
+   // Konwersja między typami float
+   // float → double
+   static void float_to_double(String id) {
+      main_text += "%" + reg + " = fpext float " + id + " to double\n";
+      reg++;
+   }
+
+   // double → float
+   static void double_to_float(String id) {
+      main_text += "%" + reg + " = fptrunc double " + id + " to float\n";
+      reg++;
+   }
+
+   // int → float
+   static void sitofp_float(String id) {
+      main_text += "%" + reg + " = sitofp i32 " + id + " to float\n";
+      reg++;
+   }
+
+   // float → int
+   static void fptosi_float(String id) {
+      main_text += "%" + reg + " = fptosi float " + id + " to i32\n";
+      reg++;
+   }
+
+   // Print i read dla float
+   static void printf_float(String id) {
+      main_text += "%" + reg + " = load float, float* %" + id + "\n";
+      reg++;
+      main_text += "%" + reg + " = call i32 (i8*, ...) @printf(i8* getelementptr inbounds ([4 x i8], [4 x i8]* @strpf, i32 0, i32 0), float %" + (reg - 1) + ")\n";
+      reg++;
+   }
+
+   static void scanf_float(String id) {
+      main_text += "%" + reg + " = call i32 (i8*, ...) @__isoc99_scanf(i8* getelementptr inbounds ([4 x i8], [4 x i8]* @strsf, i32 0, i32 0), float* %" + id + ")\n";
+      reg++;
+   }
+
 
    //Dodanie funkcjonalności z naszej gramatyki, których wcześniej nie wyłapałem
    //badź jeszcze ich nie było
@@ -275,6 +347,11 @@ class LLVMGenerator{
       reg++;
    }
 
+   static void xor_bool(String val1, String val2) {
+      main_text += "%" + reg + " = xor i1 " + val1 + ", " + val2 + "\n";
+      reg++;
+   }
+
    // liczby ujemne
    // ujemne całkowite
 
@@ -305,6 +382,8 @@ class LLVMGenerator{
       text += "@strpd = constant [4 x i8] c\"%f\\0A\\00\"\n";
       text += "@strs = constant [3 x i8] c\"%d\\00\"\n";
       text += "@strsd = constant [4 x i8] c\"%lf\\00\"\n";
+      text += "@strpf = constant [4 x i8] c"%f\0A\00"\n";
+      text += "@strsf = constant [4 x i8] c"%f\00"\n";
       text += header_text;
       text += "define i32 @main() nounwind{\n";
       text += main_text;
