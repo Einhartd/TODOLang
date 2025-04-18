@@ -19,6 +19,39 @@ statement
     | readStatement     // Input statement
     | conditional       // If statement
     | loop
+    | functionDeclaration
+    | returnStatement
+    ;
+
+// Function declaration
+functionDeclaration
+    : type ID LPAREN parameterList? RPAREN functionBlock
+    ;
+
+parameterList
+    : parameter (',' parameter)*
+    ;
+
+parameter
+    : type ID
+    ;
+
+functionBlock
+    : block
+    ;
+
+returnStatement
+    : RETURN expression? ';'
+    ;
+
+// Function call
+functionCall
+    : ID LPAREN argumentList? RPAREN
+    ;
+
+// Argument list
+argumentList
+    : expression (',' expression)*
     ;
 
 loop
@@ -87,6 +120,7 @@ type
     : INTEGER_TYPE    // Integer type (TODOint)
     | DOUBLE_TYPE     // Floating-point type (TODOdouble)
     | BOOL_TYPE       // Boolean type (TODObool)
+    | VOID_TYPE       // Void type
     ;
 
 /*
@@ -147,6 +181,7 @@ primary
     | FALSE             // Boolean literal 'false'
     | NULL              // Null literal
     | ID                // Variable reference
+    | functionCall      // Function call
     | LPAREN expression RPAREN  // Parenthesized expression
     ;
 
@@ -174,6 +209,12 @@ ELSE: 'TODOelse' ;
 
 // LOOP keyword
 LOOP: 'TODOloop' ;
+
+// RETURN keyword
+RETURN: 'TODOreturn' ;
+
+// VOID keyword
+VOID_TYPE: 'TODOvoid' ;
 
 // Symbols and operators
 LPAREN : '(' ;
