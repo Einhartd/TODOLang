@@ -67,6 +67,7 @@ class LLVMGenerator{
       breakers.push(breaker);
    }
 
+   // REFACTOR
    static void printf_i32(String id){
       main_text += "%"+reg+" = load i32, i32* %"+id+"\n";
       reg++;
@@ -74,6 +75,7 @@ class LLVMGenerator{
       reg++;
    }
 
+   // REFACTOR
    static void printf_double(String id){
       main_text += "%"+reg+" = load double, double* %"+id+"\n";
       reg++;
@@ -100,21 +102,25 @@ class LLVMGenerator{
       reg++;
    }
 
+   // REFACTOR
    // This % probably should be changed for scopes
    static void assign_i32(String id, String value){
       main_text += "store i32 "+value+", i32* %"+id+"\n";
    }
 
+   // REFACTOR
    static void assign_double(String id, String value){
       main_text += "store double "+value+", double* %"+id+"\n";
    }
 
 
+   // REFACTOR
    static void load_i32(String id){
       main_text += "%"+reg+" = load i32, i32* %"+id+"\n";
       reg++;
    }
 
+   // REFACTOR
    static void load_double(String id){
       main_text += "%"+reg+" = load double, double* %"+id+"\n";
       reg++;
@@ -191,10 +197,12 @@ class LLVMGenerator{
       reg++;
    }
 
+   // REFACTOR
    static void assign_bool(String id, String value) {
       main_text += "store i1 " + value + ", i1* %" + id + "\n";
    }
 
+   // REFACTOR
    static void load_bool(String id) {
       main_text += "%" + reg + " = load i1, i1* %" + id + "\n";
       reg++;
@@ -202,11 +210,13 @@ class LLVMGenerator{
 
    // wczytanie wartości
 
+   // REFACTOR
    static void scanf_i32(String id) {
       main_text += "%"+reg+" = call i32 (i8*, ...) @__isoc99_scanf(i8* getelementptr inbounds ([3 x i8], [3 x i8]* @strs, i32 0, i32 0), i32* %"+id+")\n";
       reg++;
    }
 
+   // REFACTOR
    static void scanf_double(String id) {
       main_text += "%"+reg+" = call i32 (i8*, ...) @__isoc99_scanf(i8* getelementptr inbounds ([4 x i8], [4 x i8]* @strsd, i32 0, i32 0), double* %"+id+")\n";
       reg++;
@@ -248,6 +258,7 @@ class LLVMGenerator{
    // szczerze to nie wiem jak to zaimplemntować
    // dałem obecnie obsługę null jako fałsz
 
+   // REFACTOR
    static void assign_null(String id) {
       main_text += "store i1 0, i1* %" + id + "\n";
    }

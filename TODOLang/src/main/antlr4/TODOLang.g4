@@ -25,7 +25,7 @@ statement
 
 // Function declaration
 functionDeclaration
-    : type ID LPAREN parameterList? RPAREN functionBlock
+    : (INTEGER_TYPE | DOUBLE_TYPE | BOOL_TYPE | VOID_TYPE) ID LPAREN parameterList? RPAREN functionBlock
     ;
 
 parameterList
