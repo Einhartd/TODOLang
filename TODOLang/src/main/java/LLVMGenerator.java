@@ -1,3 +1,4 @@
+import java.util.List;
 import java.util.Stack;
 
 // class for breaker used in conditionals and loops
@@ -21,7 +22,30 @@ class LLVMGenerator{
    static int br = 0;
    static Stack<Breaker> breakers = new Stack<>();
 
-   static void cond_start_if(String id){
+
+   //Function call
+   static void callFunction(VarType type, String id, List<Value> args){
+      // check if list of args is empty
+      if(args.isEmpty() && type == VarType.VOID){
+         // it means that the function is void
+         main_text += "%"+reg+" = call "+type+" "+id+"()\n";
+      }
+      else{
+         // it means that the function is not void
+         main_text += "%"+reg+" = call "+type+" "+id+"(";
+         for(int i = 0; i < args.size(); i++){
+            args.get(i);
+            main_text += args.get(i).name+" "+args.get(i).type;
+            if(i != args.size() - 1){
+               main_text += ", ";
+            }
+         }
+         main_text += ")\n";
+      }
+      reg++;
+   }
+
+   static void condStartIf(String id){
        // lLvm code for if
        main_text += "br i1 "+id+", label %true"+br+", label %end"+br+"\n";
        //   push breaker to stack and set counter (3 for if)
@@ -29,7 +53,7 @@ class LLVMGenerator{
        br++;
    }
 
-   static void cond_start_if_else(String id){
+   static void condStartIfElse(String id){
        // lLvm code for if-else
        main_text += "br i1 "+id+", label %true"+br+", label %false"+br+"\n";
        //   push breaker to stack and set counter (5 for if-else)
@@ -37,7 +61,7 @@ class LLVMGenerator{
        br++;
    }
 
-   static void start_section(String text){
+   static void startSection(String text){
       Breaker breaker = breakers.pop();
       main_text += text+breaker.label+":\n";
       breaker.counter--;
@@ -46,123 +70,154 @@ class LLVMGenerator{
       //else{br--;}
    }
 
-   static void break_section_loop(String text){
+   static void breakSectionLoop(String text){
        main_text += "br label %"+text+br+"\n";
        //   init breaker for loops
        breakers.push(new Breaker(String.valueOf(br), 5));
        br++;
    }
 
-   static void cond_break_loop(String cmpReg){
+   static void condBreakLoop(String cmpReg){
       Breaker breaker = breakers.pop();
       main_text += "br i1 "+cmpReg+", label %loop_body"+breaker.label+", label %loop_exit"+breaker.label+"\n";
       breaker.counter--;
       if(breaker.counter > 0){breakers.push(breaker);}
    }
 
-   static void break_section(String text){
+   static void breakSection(String text){
       Breaker breaker = breakers.pop();
       main_text += "br label %"+text+breaker.label+"\n";
       breaker.counter--;
       breakers.push(breaker);
    }
 
-   // REFACTOR
-   static void printf_i32(String id){
-      main_text += "%"+reg+" = load i32, i32* %"+id+"\n";
-      reg++;
-      main_text += "%"+reg+" = call i32 (i8*, ...) @printf(i8* getelementptr inbounds ([4 x i8], [4 x i8]* @strpi, i32 0, i32 0), i32 %"+(reg-1)+")\n";
-      reg++;
-   }
-
-   // REFACTOR
-   static void printf_double(String id){
-      main_text += "%"+reg+" = load double, double* %"+id+"\n";
-      reg++;
-      main_text += "%"+reg+" = call i32 (i8*, ...) @printf(i8* getelementptr inbounds ([4 x i8], [4 x i8]* @strpd, i32 0, i32 0), double %"+(reg-1)+")\n";
-      reg++;
-   }
-
-   static void printf_bool(String id){
-       load_bool(id);
-       String register = "%"+(reg-1);
-       zext_bool_to_int(register);
-       main_text += "%"+reg+" = call i32 (i8*, ...) @printf(i8* getelementptr inbounds ([4 x i8], [4 x i8]* @strpi, i32 0, i32 0), i32 %"+(reg-1)+")\n";
-       reg++;
-
-   }
-
-   static void declare_i32(){
-      main_text += "%"+reg+" = alloca i32\n";
+   static void printfVal(String id, VarType type){
+      String valType = "";
+      String strp = "";
+      switch(type){
+         case INT:
+            loadVariable(id, type);
+            valType = "i32";
+            strp = "@strpi";
+            break;
+         case DOUBLE:
+            loadVariable(id, type);
+            valType = "double";
+            strp = "@strpd";
+            break;
+         case BOOL:
+            loadVariable(id, type);
+            String register = "%"+(reg-1);
+            zext_bool_to_int(register);
+            valType = "i32";
+            strp = "@strpi";
+            break;
+         default:
+            break;
+      }
+      main_text += "%"+reg+" = call i32 (i8*, ...) @printf(i8* getelementptr inbounds ([4 x i8], [4 x i8]* "+strp+", i32 0, i32 0), "+valType+" %"+(reg-1)+")\n";
       reg++;
    }
 
-   static void declare_double(){
-      main_text += "%"+reg+" = alloca double\n";
+   static void declareVariable(VarType type){
+      String llvmType;
+      switch (type){
+         case INT -> llvmType = "i32";
+         case DOUBLE -> llvmType = "double";
+         case BOOL -> llvmType = "i1";
+         default -> throw new IllegalArgumentException("Unknown type: " + type);
+      }
+      main_text += "%"+reg+" = alloca "+llvmType+"\n";
       reg++;
    }
 
-   // REFACTOR
-   // This % probably should be changed for scopes
-   static void assign_i32(String id, String value){
-      main_text += "store i32 "+value+", i32* %"+id+"\n";
+   static void assignVal(String id, String value, VarType type){
+      String valType = "";
+      switch(type){
+         case INT -> valType = "i32";
+         case DOUBLE -> valType = "double";
+         case BOOL -> valType = "i1";
+      }
+      main_text += "store "+valType+" " + value + ", i1* " + id + "\n";
    }
 
-   // REFACTOR
-   static void assign_double(String id, String value){
-      main_text += "store double "+value+", double* %"+id+"\n";
-   }
-
-
-   // REFACTOR
-   static void load_i32(String id){
-      main_text += "%"+reg+" = load i32, i32* %"+id+"\n";
+   static void loadVariable(String id, VarType type){
+      String valType = "";
+      switch(type){
+         case INT -> valType = "i32";
+         case DOUBLE -> valType = "double";
+         case BOOL -> valType = "i1";
+      }
+      main_text += "%"+reg+" = load "+valType+", "+valType+"* "+id+"\n";
       reg++;
    }
 
-   // REFACTOR
-   static void load_double(String id){
-      main_text += "%"+reg+" = load double, double* %"+id+"\n";
+   static void addVal(String val1, String val2, VarType type){
+      String valType = "";
+      String operation = "";
+      switch(type){
+         case INT -> {
+            valType = "i32";
+            operation = "add";
+         }
+         case DOUBLE -> {
+            valType = "double";
+            operation = "fadd";
+         }
+      }
+      main_text += "%"+reg+" = "+operation+" "+valType+" "+val1+", "+val2+"\n";
       reg++;
    }
 
-   static void add_i32(String val1, String val2){
-      main_text += "%"+reg+" = add i32 "+val1+", "+val2+"\n";
+   static void subVal(String val1, String val2, VarType type){
+      String valType = "";
+      String operation = "";
+      switch(type){
+         case INT -> {
+            valType = "i32";
+            operation = "sub";
+         }
+         case DOUBLE -> {
+            valType = "double";
+            operation = "fsub";
+         }
+      }
+      main_text += "%"+reg+" = "+operation+" "+valType+" "+val1+", "+val2+"\n";
       reg++;
    }
 
-   static void add_double(String val1, String val2){
-      main_text += "%"+reg+" = fadd double "+val1+", "+val2+"\n";
+   static void multVal(String val1, String val2, VarType type){
+      String valType = "";
+      String operation = "";
+      switch(type){
+         case INT -> {
+            valType = "i32";
+            operation = "mul";
+         }
+         case DOUBLE -> {
+            valType = "double";
+            operation = "fmul";
+         }
+      }
+      main_text += "%"+reg+" = "+operation+" "+valType+" "+val1+", "+val2+"\n";
       reg++;
    }
 
-   static void sub_i32(String val1, String val2){
-      main_text += "%"+reg+" = sub i32 "+val1+", "+val2+"\n";
+   static void divVal(String val1, String val2, VarType type){
+      String valType = "";
+      String operation = "";
+      switch(type){
+         case INT -> {
+            valType = "i32";
+            operation = "sdiv";
+         }
+         case DOUBLE -> {
+            valType = "double";
+            operation = "fdiv";
+         }
+      }
+      main_text += "%"+reg+" = "+operation+" "+valType+" "+val1+", "+val2+"\n";
       reg++;
-   }
-
-   static void sub_double(String val1, String val2){
-      main_text += "%"+reg+" = fsub double "+val1+", "+val2+"\n";
-      reg++;
-   }
-
-   static void mult_i32(String val1, String val2){
-      main_text += "%"+reg+" = mul i32 "+val1+", "+val2+"\n";
-      reg++;
-   }
-
-   static void mult_double(String val1, String val2){
-      main_text += "%"+reg+" = fmul double "+val1+", "+val2+"\n";
-      reg++;
-   }
-
-   static void div_i32(String val1, String val2){
-      main_text += "%"+reg+" = sdiv i32 "+val1+", "+val2+"\n";
-      reg++;
-   }
-
-   static void div_double(String val1, String val2){
-      main_text += "%"+reg+" = fdiv double "+val1+", "+val2+"\n";
    }
 
    static void sitofp(String id){
@@ -190,41 +245,31 @@ class LLVMGenerator{
    //Dodanie funkcjonalności z naszej gramatyki, których wcześniej nie wyłapałem
    //badź jeszcze ich nie było
 
-   // Bool
-
-   static void declare_bool() {
-      main_text += "%" + reg + " = alloca i1\n";
-      reg++;
-   }
-
-   // REFACTOR
-   static void assign_bool(String id, String value) {
-      main_text += "store i1 " + value + ", i1* %" + id + "\n";
-   }
-
-   // REFACTOR
-   static void load_bool(String id) {
-      main_text += "%" + reg + " = load i1, i1* %" + id + "\n";
-      reg++;
-   }
-
    // wczytanie wartości
 
-   // REFACTOR
-   static void scanf_i32(String id) {
-      main_text += "%"+reg+" = call i32 (i8*, ...) @__isoc99_scanf(i8* getelementptr inbounds ([3 x i8], [3 x i8]* @strs, i32 0, i32 0), i32* %"+id+")\n";
-      reg++;
-   }
-
-   // REFACTOR
-   static void scanf_double(String id) {
-      main_text += "%"+reg+" = call i32 (i8*, ...) @__isoc99_scanf(i8* getelementptr inbounds ([4 x i8], [4 x i8]* @strsd, i32 0, i32 0), double* %"+id+")\n";
+   static void scanfVar(String id, VarType type){
+      String size = "";
+      String str = "";
+      String valType = "";
+      switch(type){
+         case INT:
+            size = "3";
+            str = "@strs";
+            valType = "i32";
+            break;
+         case DOUBLE:
+            size = "4";
+            str = "@strsd";
+            valType = "double";
+            break;
+      }
+      main_text += "%"+reg+" = call i32 (i8*, ...) @__isoc99_scanf(i8* getelementptr inbounds (["+size+" x i8], ["+size+" x i8]* "+str+", i32 0, i32 0), "+valType+"* "+id+")\n";
       reg++;
    }
 
    // obsługa operatorów porównania dla całkowitych
 
-   static void cmp_i32(String op, String val1, String val2) {
+   static void cmpI32(String op, String val1, String val2) {
       String llvmOp = switch (op) {
          case "==" -> "eq";
          case "!=" -> "ne";
@@ -240,7 +285,7 @@ class LLVMGenerator{
 
    // obsługa operatorów porównania dla rzeczywistych
 
-   static void cmp_double(String op, String val1, String val2) {
+   static void cmpDouble(String op, String val1, String val2) {
       String llvmOp = switch (op) {
          case "==" -> "oeq";
          case "!=" -> "one";
@@ -289,15 +334,13 @@ class LLVMGenerator{
    // liczby ujemne
    // ujemne całkowite
 
-   static void neg_i32(String val) {
-      main_text += "%" + reg + " = sub i32 0, " + val + "\n";
-      reg++;
-   }
-
-   // ujemne rzeczywiste
-
-   static void neg_double(String val) {
-      main_text += "%" + reg + " = fsub double 0.0, " + val + "\n";
+   static void negVal(String val, VarType type){
+      String valType = "";
+      switch(type){
+         case INT -> valType = "sub i32 0, ";
+         case DOUBLE -> valType = "fsub double 0.0, ";
+      }
+      main_text += "%" + reg + " = " + valType + val + "\n";
       reg++;
    }
 
@@ -322,5 +365,7 @@ class LLVMGenerator{
       text += "ret i32 0 }\n";
       return text;
    }
+
+
 
 }

@@ -164,6 +164,33 @@ public class TODOLangCompilerTest {
     }
 
     @Test
+    public void testIntDeclarationAndAssign() throws Exception {
+        String source = "TODOint x = 2; x = 2; TODOprint x;";
+        String llvmIR = compile(source);
+        String output = runLLVM(llvmIR);
+        assertEquals("2", output, "Program should print 2");
+        System.err.println("Program output: "+output+"\n\n");
+    }
+
+    @Test
+    public void testDoubleDeclarationAndAssign() throws Exception {
+        String source = "TODOdouble x = 7.0; x = 5.0; TODOprint x;";
+        String llvmIR = compile(source);
+        String output = runLLVM(llvmIR);
+        assertEquals("5.000000", output, "Program should print 5.000000");
+        System.err.println("Program output: "+output+"\n\n");
+    }
+
+    @Test
+    public void testBoolDeclarationAndAssign() throws Exception {
+        String source = "TODObool x = false; x = true; TODOprint x;";
+        String llvmIR = compile(source);
+        String output = runLLVM(llvmIR);
+        assertEquals("1", output, "Program should print 1");
+        System.err.println("Program output: "+output+"\n\n");
+    }
+
+    @Test
     public void testAdd() throws Exception {
         String source = "TODOint x; x = 1+2+3-4; TODOprint x;";
         String llvmIR = compile(source);
@@ -174,10 +201,10 @@ public class TODOLangCompilerTest {
 
     @Test
     public void testMultiply() throws Exception {
-        String source = "TODOint x; x = 1*2*3*4; TODOprint x;";
+        String source = "TODOdouble x; x = 1.0*2.0/2.0; x= x*3.0; TODOprint x;";
         String llvmIR = compile(source);
         String output = runLLVM(llvmIR);
-        assertEquals("24", output, "Program should print 24");
+        assertEquals("3.000000", output, "Program should print 3.000000");
         System.err.println("Program output: " + output+"\n\n");
     }
 

@@ -37,7 +37,7 @@ parameter
     ;
 
 functionBlock
-    : block
+    : '{' statement* '}'
     ;
 
 returnStatement
@@ -131,16 +131,16 @@ type
 
 // Expression is the top-level expression rule
 expression
-    : equality ;
+    : comparison ;
 
-// Equality operators (==, !=) - precedence level 1
-equality
-    : comparison ( (EQUAL | NOT_EQUAL) comparison )?
-    ;
+//// Equality operators (==, !=) - precedence level 1
+//equality
+//    : comparison ( (EQUAL | NOT_EQUAL) comparison )?
+//    ;
 
 // Comparison operators (>, <, >=, <=) - precedence level 2
 comparison
-    : term ( (GREATER | LESS | GREATER_EQUAL | LESS_EQUAL) term )?
+    : term ( (GREATER | LESS | GREATER_EQUAL | LESS_EQUAL| EQUAL | NOT_EQUAL) term )?
     ;
 
 // Addition and subtraction (+, -) - precedence level 3

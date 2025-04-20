@@ -1,6 +1,8 @@
 import java.util.HashMap;
+import java.util.List;
 import java.util.Stack;
-
+import java.util.List;
+import java.util.ArrayList;
 
 // enum for storing types of variables and variables itself
 enum VarType{
@@ -9,7 +11,8 @@ enum VarType{
     BOOL,
     UNKNOWN,
     SYMBOL,
-    VARIABLE}
+    VARIABLE,
+    VOID}
 
 // class used for storing
 class Value{
@@ -24,6 +27,18 @@ class Value{
     }
 }
 
+class functionValue{
+    // type of function
+    public VarType type;
+    // List of args (list of types)
+    public List<VarType> args;
+    //  init
+    public functionValue(VarType type, List<VarType> args){
+        this.type = type;
+        this.args = args;
+    }
+}
+
 public class LLVMActions extends TODOLangBaseListener{
 
     //  Hashmap for variables (only global now) [holds name and type]
@@ -33,6 +48,20 @@ public class LLVMActions extends TODOLangBaseListener{
     //  Stack for types
     Stack<VarType> typeStack = new Stack<VarType>();
 
+    //  Hashmap for declared functions (key is name of function, value is functionValue
+    HashMap<String, functionValue> functions = new HashMap<>();
+
+
+
+
+
+    public boolean functionExists(String functionName) {
+        return functions.containsKey(functionName);
+    }
+
+    public List<VarType> getFunctionArgs(String functionName) { return functions.get(functionName).args; }
+
+    public VarType getFunctionType(String functionName) { return functions.get(functionName).type; }
 
     //  Helper method to check variable register
     public String getVarRegister(String varName) {
@@ -45,15 +74,9 @@ public class LLVMActions extends TODOLangBaseListener{
     }
 
     // Prepares value (number, reg and variable)
-    private String loadValue(Value value, String type) {
+    private String loadValue(Value value) {
         if (isVariable(value)) {
-            if (type.equals("i32")) {
-                LLVMGenerator.load_i32(getVarRegister(value.name));
-            } else if (type.equals("double")) {
-                LLVMGenerator.load_double(getVarRegister(value.name));
-            } else {
-                LLVMGenerator.load_bool(getVarRegister(value.name));
-            }
+            LLVMGenerator.loadVariable(getVarRegister(value.name), getVarType(value.name));
             return "%" + (LLVMGenerator.reg - 1);
         }
         return value.name;
@@ -183,41 +206,15 @@ public class LLVMActions extends TODOLangBaseListener{
             VarType variableType = variables.get(variableName).type;
             if(value.type == variableType){
                 //  Generate llvm code (store value)
-                switch (variableType){
-                    case INT:
-                        LLVMGenerator.assign_i32(getVarRegister(variableName), value.name);
-                        break;
-                    case DOUBLE:
-                        LLVMGenerator.assign_double(getVarRegister(variableName), value.name);
-                        break;
-                    case BOOL:
-                        LLVMGenerator.assign_bool(getVarRegister(variableName), value.name);
-                        break;
-                }
+                LLVMGenerator.assignVal(getVarRegister(variableName), value.name, variableType);
             } else if (value.type == VarType.VARIABLE){
                 //  Detect variable type then load it. Remember the number of load register
-                String register;
-                switch (getVarType(variableName)){
-                    case INT:
-                        loadValue(value, "i32");
-                        register = "%"+ (LLVMGenerator.reg - 1);
-                        LLVMGenerator.assign_i32(getVarRegister(variableName), register);
-                        break;
-                    case DOUBLE:
-                        loadValue(value, "double");
-                        register = "%"+ (LLVMGenerator.reg - 1);
-                        LLVMGenerator.assign_double(getVarRegister(variableName), register);
-                        break;
-                    case BOOL:
-                        loadValue(value, "bool");
-                        register = "%"+ (LLVMGenerator.reg - 1);
-                        LLVMGenerator.assign_bool(getVarRegister(variableName), register);
-                        break;
-                }
+                loadValue(value);
+                String register = "%"+ (LLVMGenerator.reg - 1);
+                LLVMGenerator.assignVal(getVarRegister(variableName), register, variableType);
             } else{
                 error(ctx.getStart().getLine(), "incorrect assignment; value is not the same type as variable");
             }
-
         }else error(ctx.getStart().getLine(), "incorrect assignment; variable was not declared!");
     }
 
@@ -225,55 +222,34 @@ public class LLVMActions extends TODOLangBaseListener{
     //  Handles declaration procedure
     @Override
     public void exitDeclaration(TODOLangParser.DeclarationContext ctx){
+
+        // FOR NOW, TO CHANGE
+        String scopeType = "%";
+
         // Get type, ID, and check if variable was declared before
         VarType type = typeStack.pop();
         String variableName = ctx.ID().getText();
+        //  SAME VARIABLE SHOULDN'T EXIST IN THE SAME SCOPE
         if(!variableExists(variableName)){
-            // Declare variable in relation to type
-            switch(type){
-                case DOUBLE:
-                    LLVMGenerator.declare_double();
-                    break;
-                case INT:
-                    LLVMGenerator.declare_i32();
-                    break;
-                case BOOL:
-                    LLVMGenerator.declare_bool();
-                    break;
-            }
-            variables.put(variableName, new Value(String.valueOf(LLVMGenerator.reg-1), type));
+            LLVMGenerator.declareVariable(type);
+
+
+            //  ADD VARIABLE TO HASHMAP
+            //variables.put(variableName, new Value(String.valueOf(LLVMGenerator.reg-1), type));
+            String reg = String.valueOf(LLVMGenerator.reg-1);
+            variables.put(variableName, new Value(scopeType+reg, type));
+
+
             // Check if declaration also has assignment (expression)
             if(ctx.expression()!=null){
                 Value value = stack.pop();
                 // Check if value from stack is variable and assign if necessary
                 if(value.type == VarType.VARIABLE){
                     VarType variableType = getVarType(value.name);
-                    switch (variableType){
-                        case INT:
-                            loadValue(value, "i32");
-                            LLVMGenerator.assign_i32(getVarRegister(variableName), "%"+(LLVMGenerator.reg-1));
-                            break;
-                        case DOUBLE:
-                            loadValue(value, "double");
-                            LLVMGenerator.assign_double(getVarRegister(variableName), "%"+(LLVMGenerator.reg-1));
-                            break;
-                        case BOOL:
-                            loadValue(value, "bool");
-                            LLVMGenerator.assign_bool(getVarRegister(variableName), "%"+(LLVMGenerator.reg-1));
-                            break;
-                    }
+                    loadValue(value);
+                    LLVMGenerator.assignVal(getVarRegister(variableName), "%"+(LLVMGenerator.reg-1), variableType);
                 } else {
-                    switch (type){
-                        case INT:
-                            LLVMGenerator.assign_i32(getVarRegister(variableName), value.name);
-                            break;
-                        case DOUBLE:
-                            LLVMGenerator.assign_double(getVarRegister(variableName), value.name);
-                            break;
-                        case BOOL:
-                            LLVMGenerator.assign_bool(getVarRegister(variableName), value.name);
-                            break;
-                    }
+                    LLVMGenerator.assignVal(getVarRegister(variableName), value.name, getVarType(variableName));
                 }
             }
         } else {
@@ -308,11 +284,7 @@ public class LLVMActions extends TODOLangBaseListener{
 
     private void handleNumericNegation(Value value) {
         if (value.name.startsWith("%")) {
-            if (value.type == VarType.INT) {
-                LLVMGenerator.neg_i32(value.name);
-            } else if (value.type == VarType.DOUBLE) {
-                LLVMGenerator.neg_double(value.name);
-            }
+            LLVMGenerator.negVal(value.name, value.type);
             stack.push(new Value("%" + (LLVMGenerator.reg - 1), value.type));
         } else {
             value.name = "-" + value.name;
@@ -322,22 +294,11 @@ public class LLVMActions extends TODOLangBaseListener{
 
     private void handleVariableNegation(Value value) {
         String variableName = value.name;
-        String register;
-        if (getVarType(variableName) == VarType.INT) {
-            loadValue(value, "i32");
-            register = "%" + (LLVMGenerator.reg - 1);
-            LLVMGenerator.neg_i32(register);
-            register = "%" + (LLVMGenerator.reg - 1);
-            LLVMGenerator.assign_i32(getVarRegister(variableName), register);
-            stack.push(value);
-        } else if (getVarType(variableName) == VarType.DOUBLE) {
-            loadValue(value, "double");
-            register = "%" + (LLVMGenerator.reg - 1);
-            LLVMGenerator.neg_double(register);
-            register = "%" + (LLVMGenerator.reg - 1);
-            LLVMGenerator.assign_double(getVarRegister(variableName), register);
-            stack.push(value);
-        }
+        String register="";
+        LLVMGenerator.negVal(loadValue(value), getVarType(variableName));
+        register = "%" + (LLVMGenerator.reg - 1);
+        LLVMGenerator.assignVal(getVarRegister(variableName), register, getVarType(variableName));
+        stack.push(value);
     }
 
     private void handleLogicalNot(Value value) {
@@ -346,11 +307,9 @@ public class LLVMActions extends TODOLangBaseListener{
             stack.push(value);
         } else if (value.type == VarType.VARIABLE && getVarType(value.name) == VarType.BOOL) {
             String variableName = value.name;
-            loadValue(value, "bool");
+            LLVMGenerator.not_bool(loadValue(value));
             String register = "%" + (LLVMGenerator.reg - 1);
-            LLVMGenerator.not_bool(register);
-            register = "%" + (LLVMGenerator.reg - 1);
-            LLVMGenerator.assign_bool(getVarRegister(variableName), register);
+            LLVMGenerator.assignVal(getVarRegister(variableName), register, getVarType(variableName));
             stack.push(value);
         }
     }
@@ -369,23 +328,19 @@ public class LLVMActions extends TODOLangBaseListener{
 
             if (sourceType == VarType.DOUBLE && targetType == VarType.INT) {
                 // Load double variable and cast to int
-                loadValue(value, "double");
-                LLVMGenerator.fptosi("%" + (LLVMGenerator.reg - 1));
+                LLVMGenerator.fptosi(loadValue(value));
                 stack.push(new Value("%" + (LLVMGenerator.reg - 1), VarType.INT));
             } else if (sourceType == VarType.INT && targetType == VarType.DOUBLE) {
                 // Load int variable and cast to double
-                loadValue(value, "i32");
-                LLVMGenerator.sitofp("%" + (LLVMGenerator.reg - 1));
+                LLVMGenerator.sitofp(loadValue(value));
                 stack.push(new Value("%" + (LLVMGenerator.reg - 1), VarType.DOUBLE));
             } else if (sourceType == VarType.BOOL && targetType == VarType.INT) {
                 // Load bool variable and cast to int
-                loadValue(value, "bool");
-                LLVMGenerator.zext_bool_to_int("%" + (LLVMGenerator.reg - 1));
+                LLVMGenerator.zext_bool_to_int(loadValue(value));
                 stack.push(new Value("%" + (LLVMGenerator.reg - 1), VarType.INT));
             } else if (sourceType == VarType.BOOL && targetType == VarType.DOUBLE) {
                 // Load bool variable and cast to double
-                loadValue(value, "bool");
-                LLVMGenerator.zext_bool_to_double("%" + (LLVMGenerator.reg - 1));
+                LLVMGenerator.zext_bool_to_double(loadValue(value));
                 stack.push(new Value("%" + (LLVMGenerator.reg - 1), VarType.DOUBLE));
             }
         } else {
@@ -399,20 +354,7 @@ public class LLVMActions extends TODOLangBaseListener{
 
         if (variableExists(variableName)) {
             VarType variableType = variables.get(variableName).type;
-
-            switch (variableType) {
-                case INT:
-                    LLVMGenerator.printf_i32(getVarRegister(variableName));
-                    break;
-                case DOUBLE:
-                    LLVMGenerator.printf_double(getVarRegister(variableName));
-                    break;
-                case BOOL:
-                    LLVMGenerator.printf_bool(getVarRegister(variableName));
-                    break;
-                default:
-                    error(ctx.getStart().getLine(), "Cannot print this type of variable");
-            }
+            LLVMGenerator.printfVal(getVarRegister(variableName), variableType);
         } else {
             error(ctx.getStart().getLine(), "Variable " + variableName + " is not declared");
         }
@@ -425,17 +367,7 @@ public class LLVMActions extends TODOLangBaseListener{
 
         if (variableExists(variableName)) {
             VarType variableType = variables.get(variableName).type;
-
-            switch (variableType) {
-                case INT:
-                    LLVMGenerator.scanf_i32(getVarRegister(variableName));
-                    break;
-                case DOUBLE:
-                    LLVMGenerator.scanf_double(getVarRegister(variableName));
-                    break;
-                default:
-                    error(ctx.getStart().getLine(), "Cannot read into this type of variable");
-            }
+            LLVMGenerator.scanfVar(getVarRegister(variableName), variableType);
         } else {
             error(ctx.getStart().getLine(), "Variable " + variableName + " is not declared");
         }
@@ -498,160 +430,36 @@ public class LLVMActions extends TODOLangBaseListener{
         }
     }
 
+    // Refactored method to handle addition operations
     private void performAdd(Value v1, Value v2, TODOLangParser.TermContext ctx) {
-        switch (checkTypes(v1, v2)) {
-            case INT:
-                if (isVariable(v1) && isVariable(v2)) {
-                    // Load variable
-                    loadValue(v1, "i32");
-                    // Get register
-                    String reg1 = "%"+(LLVMGenerator.reg-1);
-
-                    // Same for second variable
-                    loadValue(v2, "i32");
-
-                    String reg2 = "%"+(LLVMGenerator.reg-1);
-                    // Add values
-                    LLVMGenerator.add_i32(reg1, reg2);
-                    stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
-
-                } else if (isVariable(v1) && !isVariable(v2)) {
-                    loadValue(v1, "i32");
-
-                    String reg1 = "%"+(LLVMGenerator.reg-1);
-                    LLVMGenerator.add_i32(reg1, v2.name);
-                    stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
-
-                } else if (!isVariable(v1) && isVariable(v2)) {
-                    loadValue(v1, "i32");
-
-                    String reg2 = "%"+(LLVMGenerator.reg-1);
-                    LLVMGenerator.add_i32(v1.name, reg2);
-                    stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
-
-
-                } else {
-                    LLVMGenerator.add_i32(v1.name, v2.name);
-                    stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
-                }
-                break;
-            case DOUBLE:
-                if (isVariable(v1) && isVariable(v2)) {
-                    // Load variable
-                    loadValue(v1, "double");
-
-                    // Get register
-                    String reg1 = "%"+(LLVMGenerator.reg-1);
-
-                    // Same for second variable
-                    loadValue(v2, "double");
-
-                    String reg2 = "%"+(LLVMGenerator.reg-1);
-                    // Add values
-                    LLVMGenerator.add_double(reg1, reg2);
-                    stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
-
-                } else if (isVariable(v1) && !isVariable(v2)) {
-                    loadValue(v1, "double");
-
-                    String reg1 = "%"+(LLVMGenerator.reg-1);
-                    LLVMGenerator.add_double(reg1, v2.name);
-                    stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
-
-                } else if (!isVariable(v1) && isVariable(v2)) {
-                    loadValue(v2, "double");
-
-                    String reg2 = "%"+(LLVMGenerator.reg-1);
-                    LLVMGenerator.add_double(v1.name, reg2);
-                    stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
-
-                } else {
-                    LLVMGenerator.add_double(v1.name, v2.name);
-                    stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
-                }
-                break;
-            default:
-                error(ctx.getStart().getLine(), "Can't add this type of values");
-                break;
+        switch(checkTypes(v1, v2)){
+            case INT -> generateAddCode(v1, v2, VarType.INT);
+            case DOUBLE -> generateAddCode(v1, v2, VarType.DOUBLE);
+            default -> error(ctx.getStart().getLine(), "Invalid types for addition");
         }
     }
 
+    private void generateAddCode(Value v1, Value v2, VarType type){
+        String reg1 = loadValue(v1);
+        String reg2 = loadValue(v2);
+        LLVMGenerator.addVal(reg1, reg2, type);
+        stack.push(new Value("%"+(LLVMGenerator.reg-1), type));
+    }
+
+    //REFACTOR
     private void performSub(Value v1, Value v2, TODOLangParser.TermContext ctx) {
-        switch (checkTypes(v1, v2)) {
-            case INT:
-                if (isVariable(v1) && isVariable(v2)) {
-                    // Load variable
-                    loadValue(v1, "i32");
-
-                    // Get register
-                    String reg1 = "%"+(LLVMGenerator.reg-1);
-
-                    // Same for second variable
-                    loadValue(v2, "i32");
-
-                    String reg2 = "%"+(LLVMGenerator.reg-1);
-                    // Add values
-                    LLVMGenerator.sub_i32(reg1, reg2);
-                    stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
-
-                } else if (isVariable(v1) && !isVariable(v2)) {
-                    loadValue(v1, "i32");
-
-                    String reg1 = "%"+(LLVMGenerator.reg-1);
-                    LLVMGenerator.sub_i32(reg1, v2.name);
-                    stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
-
-                } else if (!isVariable(v1) && isVariable(v2)) {
-                    loadValue(v2, "i32");
-
-                    String reg2 = "%"+(LLVMGenerator.reg-1);
-                    LLVMGenerator.sub_i32(v1.name, reg2);
-                    stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
-                } else {
-                    LLVMGenerator.sub_i32(v1.name, v2.name);
-                    stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
-                }
-                break;
-            case DOUBLE:
-                if (isVariable(v1) && isVariable(v2)) {
-
-                    // Load variable
-                    loadValue(v1, "double");
-
-                    // Get register
-                    String reg1 = "%"+(LLVMGenerator.reg-1);
-
-                    // Same for second variable
-                    loadValue(v2, "double");
-
-                    String reg2 = "%"+(LLVMGenerator.reg-1);
-                    // Add values
-                    LLVMGenerator.sub_double(reg1, reg2);
-                    stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
-
-                } else if (isVariable(v1) && !isVariable(v2)) {
-                    loadValue(v1, "double");
-
-                    String reg1 = "%"+(LLVMGenerator.reg-1);
-                    LLVMGenerator.sub_double(reg1, v2.name);
-                    stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
-
-                } else if (!isVariable(v1) && isVariable(v2)) {
-                    loadValue(v2, "double");
-
-                    String reg2 = "%"+(LLVMGenerator.reg-1);
-                    LLVMGenerator.sub_double(v1.name, reg2);
-                    stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
-
-                } else {
-                    LLVMGenerator.sub_double(v1.name, v2.name);
-                    stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
-                }
-                break;
-            default:
-                error(ctx.getStart().getLine(), "Can't subtract this type of values");
-                break;
+        switch(checkTypes(v1, v2)){
+            case INT -> generateSubCode(v1, v2, VarType.INT);
+            case DOUBLE -> generateSubCode(v1, v2, VarType.DOUBLE);
+            default -> error(ctx.getStart().getLine(), "Invalid types for subtraction");
         }
+    }
+
+    private void generateSubCode(Value v1, Value v2, VarType type){
+        String reg1 = loadValue(v1);
+        String reg2 = loadValue(v2);
+        LLVMGenerator.subVal(reg1, reg2, type);
+        stack.push(new Value("%"+(LLVMGenerator.reg-1), type));
     }
 
 
@@ -695,10 +503,10 @@ public class LLVMActions extends TODOLangBaseListener{
     private void performMultiplication(Value v1, Value v2, TODOLangParser.FactorContext ctx) {
     switch (checkTypes(v1, v2)) {
         case INT:
-            generateMultiplicationCode(v1, v2, "i32");
+            generateMultiplicationCode(v1, v2, VarType.INT);
             break;
         case DOUBLE:
-            generateMultiplicationCode(v1, v2, "double");
+            generateMultiplicationCode(v1, v2, VarType.DOUBLE);
             break;
         default:
             error(ctx.getStart().getLine(), "Invalid types for multiplication");
@@ -709,10 +517,10 @@ public class LLVMActions extends TODOLangBaseListener{
     private void performDivision(Value v1, Value v2, TODOLangParser.FactorContext ctx) {
     switch (checkTypes(v1, v2)) {
         case INT:
-            generateDivisionCode(v1, v2, "i32");
+            generateDivisionCode(v1, v2, VarType.INT);
             break;
         case DOUBLE:
-            generateDivisionCode(v1, v2, "double");
+            generateDivisionCode(v1, v2, VarType.DOUBLE);
             break;
         default:
             error(ctx.getStart().getLine(), "Invalid types for division");
@@ -720,28 +528,19 @@ public class LLVMActions extends TODOLangBaseListener{
     }
 }
 
-    private void generateMultiplicationCode(Value v1, Value v2, String type) {
-    String reg1 = loadValue(v1, type);
-    String reg2 = loadValue(v2, type);
-    if (type.equals("i32")) {
-        LLVMGenerator.mult_i32(reg1, reg2);
-    } else {
-        LLVMGenerator.mult_double(reg1, reg2);
-    }
-    stack.push(new Value("%" + (LLVMGenerator.reg - 1), VarType.INT));
+    private void generateMultiplicationCode(Value v1, Value v2, VarType type) {
+    String reg1 = loadValue(v1);
+    String reg2 = loadValue(v2);
+    LLVMGenerator.multVal(reg1, reg2, type);
+    stack.push(new Value("%" + (LLVMGenerator.reg - 1), type));
 }
 
-    private void generateDivisionCode(Value v1, Value v2, String type) {
-    String reg1 = loadValue(v1, type);
-    String reg2 = loadValue(v2, type);
-    if (type.equals("i32")) {
-        LLVMGenerator.div_i32(reg1, reg2);
-    } else {
-        LLVMGenerator.div_double(reg1, reg2);
-    }
-    stack.push(new Value("%" + (LLVMGenerator.reg - 1), VarType.INT));
+    private void generateDivisionCode(Value v1, Value v2, VarType type) {
+    String reg1 = loadValue(v1);
+    String reg2 = loadValue(v2);
+    LLVMGenerator.divVal(reg1, reg2, type);
+    stack.push(new Value("%" + (LLVMGenerator.reg - 1), type));
 }
-
 
     @Override
     public void enterComparison(TODOLangParser.ComparisonContext ctx) {
@@ -754,6 +553,10 @@ public class LLVMActions extends TODOLangBaseListener{
                 stack.push(new Value("<", VarType.SYMBOL));
             } else if(ctx.LESS_EQUAL() != null){
                 stack.push(new Value("<=", VarType.SYMBOL));
+            } else if(ctx.EQUAL() != null){
+                stack.push(new Value("==", VarType.SYMBOL));
+            } else if(ctx.NOT_EQUAL() != null){
+                stack.push(new Value("!=", VarType.SYMBOL));
             } else {
                 error(ctx.getStart().getLine(), "Invalid comparison operator");
             }
@@ -797,76 +600,15 @@ public class LLVMActions extends TODOLangBaseListener{
     }
 
     private void generateComparisonCode(Value v1, Value v2, Value operator, String type) {
-        String reg1 = loadValue(v1, type);
-        String reg2 = loadValue(v2, type);
+        String reg1 = loadValue(v1);
+        String reg2 = loadValue(v2);
         if (type.equals("i32")) {
-            LLVMGenerator.cmp_i32(operator.name, reg1, reg2);
+            LLVMGenerator.cmpI32(operator.name, reg1, reg2);
         } else {
-            LLVMGenerator.cmp_double(operator.name, reg1, reg2);
+            LLVMGenerator.cmpDouble(operator.name, reg1, reg2);
         }
         stack.push(new Value("%" + (LLVMGenerator.reg - 1), VarType.BOOL));
     }
-
-    @Override
-    public void enterEquality(TODOLangParser.EqualityContext ctx) {
-        if(ctx.getChildCount() > 1){
-            if (ctx.EQUAL() != null) {
-                stack.push(new Value("==", VarType.SYMBOL));
-            } else if(ctx.NOT_EQUAL() != null){
-                stack.push(new Value("!=", VarType.SYMBOL));
-            } else {
-                error(ctx.getStart().getLine(), "Invalid equality operator");
-            }
-        }
-    }
-
-    @Override
-    public void exitEquality(TODOLangParser.EqualityContext ctx) {
-        int numChildren = ctx.getChildCount();
-        if (numChildren > 1) {
-            Stack<Value> tempStack = new Stack<>();
-
-            for (int i = 0; i < numChildren; i++) {
-                tempStack.push(stack.pop());
-            }
-            Value operator = tempStack.pop();
-            Value v1 = tempStack.pop();
-            Value v2 = tempStack.pop();
-
-            if (operator.type == VarType.SYMBOL) {
-                performEquality(v1, v2, operator, ctx);
-            } else {
-                error(ctx.getStart().getLine(), "Expected an operator");
-            }
-
-        }
-    }
-
-    private void performEquality(Value v1, Value v2, Value operator, TODOLangParser.EqualityContext ctx) {
-        switch (checkTypes(v1, v2)) {
-            case INT:
-                generateEqualityCode(v1, v2, operator, "i32");
-                break;
-            case DOUBLE:
-                generateEqualityCode(v1, v2, operator, "double");
-                break;
-            default:
-                error(ctx.getStart().getLine(), "Invalid types for equality");
-                break;
-        }
-    }
-
-    private void generateEqualityCode(Value v1, Value v2, Value operator, String type) {
-        String reg1 = loadValue(v1, type);
-        String reg2 = loadValue(v2, type);
-        if (type.equals("i32")) {
-            LLVMGenerator.cmp_i32(operator.name, reg1, reg2);
-        } else {
-            LLVMGenerator.cmp_double(operator.name, reg1, reg2);
-        }
-        stack.push(new Value("%" + (LLVMGenerator.reg - 1), VarType.BOOL));
-    }
-
 
     // IFS
     @Override
@@ -886,7 +628,7 @@ public class LLVMActions extends TODOLangBaseListener{
     @Override
     public void exitConditional(TODOLangParser.ConditionalContext ctx) {
         // Start end section of if conditional
-        LLVMGenerator.start_section("end");
+        LLVMGenerator.startSection("end");
     }
 
     @Override
@@ -898,10 +640,10 @@ public class LLVMActions extends TODOLangBaseListener{
         // Check for if or if-else and generate br code
         switch (condition.name) {
             case "if":
-                LLVMGenerator.cond_start_if(loadValue(compare, "bool"));
+                LLVMGenerator.condStartIf(loadValue(compare));
                 break;
             case "if-else":
-                LLVMGenerator.cond_start_if_else(loadValue(compare, "bool"));
+                LLVMGenerator.condStartIfElse(loadValue(compare));
                 break;
             default:
                 error(ctx.getStart().getLine(), "Invalid conditional");
@@ -911,44 +653,45 @@ public class LLVMActions extends TODOLangBaseListener{
     @Override
     public void enterIfBlock(TODOLangParser.IfBlockContext ctx) {
         // Start if section of if conditional
-        LLVMGenerator.start_section("true");
+        LLVMGenerator.startSection("true");
     }
 
     @Override
     public void exitIfBlock(TODOLangParser.IfBlockContext ctx) {
         // End if section of if conditional
-        LLVMGenerator.break_section("end");
+        LLVMGenerator.breakSection("end");
     }
 
     @Override
     public void enterElseBlock(TODOLangParser.ElseBlockContext ctx) {
         // Start else section of if conditional
-        LLVMGenerator.start_section("false");
+        LLVMGenerator.startSection("false");
     }
 
     @Override
     public void exitElseBlock(TODOLangParser.ElseBlockContext ctx) {
         // End else section of if conditional
-        LLVMGenerator.break_section("end");
+        LLVMGenerator.breakSection("end");
     }
 
     // FORS (might require changes)
     @Override
     public void enterLoop(TODOLangParser.LoopContext ctx) {
         //  Alloc counter
-        LLVMGenerator.declare_i32();
+        LLVMGenerator.declareVariable(VarType.INT);
         //  Initialize counter to 0
-        LLVMGenerator.assign_i32(String.valueOf(LLVMGenerator.reg-1), "0");
+        String reg = "%"+(LLVMGenerator.reg-1);
+        LLVMGenerator.assignVal(reg, "0", VarType.INT);
         //  Push counter to stack
         stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
         //  Add breaker to loop condition
-        LLVMGenerator.break_section_loop("loop_condition");
+        LLVMGenerator.breakSectionLoop("loop_condition");
     }
 
     @Override
     public void enterLoopCondition(TODOLangParser.LoopConditionContext ctx) {
         //  Start section
-        LLVMGenerator.start_section("loop_condition");
+        LLVMGenerator.startSection("loop_condition");
     }
 
     @Override
@@ -957,15 +700,14 @@ public class LLVMActions extends TODOLangBaseListener{
         Value value = stack.pop();
         // Pop counter
         Value counter = stack.pop();
-        String counterId = counter.name.substring(1);
         // Check type
         if (value.type == VarType.INT) {
             // Load counter
-            LLVMGenerator.load_i32(counterId);
+            LLVMGenerator.loadVariable(counter.name, counter.type);
             //  Compare counter to value
-            LLVMGenerator.cmp_i32("<", "%"+(LLVMGenerator.reg-1), loadValue(value, "i32"));
+            LLVMGenerator.cmpI32("<", "%"+(LLVMGenerator.reg-1), loadValue(value));
             //  Prepare br llvm
-            LLVMGenerator.cond_break_loop("%"+(LLVMGenerator.reg-1));
+            LLVMGenerator.condBreakLoop("%"+(LLVMGenerator.reg-1));
             //  Push counter back to stack
             stack.push(counter);
         } else {
@@ -976,7 +718,7 @@ public class LLVMActions extends TODOLangBaseListener{
     @Override
     public void enterLoopBlock(TODOLangParser.LoopBlockContext ctx) {
         //  Start loop_body section
-        LLVMGenerator.start_section("loop_body");
+        LLVMGenerator.startSection("loop_body");
     }
 
     @Override
@@ -984,23 +726,94 @@ public class LLVMActions extends TODOLangBaseListener{
         //  Pop counter
         Value counter = stack.pop();
         //  Counters name i e.g. %1 but our load methods add % before so we need to change that
-        //  Probably it should be changed in LLVMGenerator
-        String counterId = counter.name.substring(1);
         //  Load counter
-        LLVMGenerator.load_i32(counterId);
+        LLVMGenerator.loadVariable(counter.name, counter.type);
         //  add 1 to counter
-        LLVMGenerator.add_i32("%"+(LLVMGenerator.reg-1), "1");
+        LLVMGenerator.addVal("%"+(LLVMGenerator.reg-1), "1", VarType.INT);
         // store new value in counter
-        LLVMGenerator.assign_i32(counterId, "%"+(LLVMGenerator.reg-1));
+        LLVMGenerator.assignVal(counter.name, "%"+(LLVMGenerator.reg-1), VarType.INT);
         //  break section
-        LLVMGenerator.break_section("loop_condition");
+        LLVMGenerator.breakSection("loop_condition");
     }
 
     @Override
     public void exitLoop(TODOLangParser.LoopContext ctx) {
-        LLVMGenerator.start_section("loop_exit");
+        LLVMGenerator.startSection("loop_exit");
     }
 
+    //  FUNCTION CALL
+    @Override
+    public void exitArgumentList(TODOLangParser.ArgumentListContext ctx) {
+        //  Count expressions from argument list
+        //  Get children number from ctx
+        int children = ctx.getChildCount();
+        //  Filter child count to get num of arguments
+        float numArgs = (float) (children * 0.5 + 0.5);
+        children = (int) numArgs;
+        //  Push num of children to stack
+        stack.push(new Value(String.valueOf(children), VarType.INT));
+    }
+
+    @Override
+    public void exitFunctionCall(TODOLangParser.FunctionCallContext ctx) {
+        //  Declare variables
+        Value checkVal;
+        List<VarType> checkArgs = new ArrayList<>();
+        List<Value> args = new ArrayList<>();
+        String varReg="";
+
+        //  Get id of declared function and add @
+        String id = "@"+ctx.ID().getText();
+
+        //  Pop num of arguments from stack
+        Value numArgs = stack.pop();
+        int children = Integer.parseInt(numArgs.name);
+
+        //  Create tempstack
+        Stack<Value> tempStack = new Stack<>();
+
+        //  Push arguments to tempstack
+        for (int i = 0; i < children; i++) {
+            tempStack.push(stack.pop());
+        }
+
+        //  Pop arguments from tempstack to args
+        while (!tempStack.isEmpty()) {
+
+            //  Pop value from tempstack
+            checkVal = tempStack.pop();
+
+            //  Add type of value to checkargs list
+            checkArgs.add(getVarType(checkVal.name));
+
+            //  Check if value is a variable
+            if(checkVal.type == VarType.VARIABLE){
+
+                //  Load value and get register of var
+                varReg = loadValue(checkVal);
+
+                //  Add register to args with type
+                args.add(new Value(varReg, getVarType(checkVal.name)));
+            }else {
+
+                //  Add value to args
+                args.add(checkVal);
+            }
+        }
+
+        //  Check if function was declared before
+        if(functionExists(id)){
+
+            //  Check if types of arguments are correct
+            if(checkArgs.equals(getFunctionArgs(id))){
+
+                //  Get llvm code
+                LLVMGenerator.callFunction(getFunctionType(id), id, args);
+            }
+        } else {
+            error(ctx.getStart().getLine(), "Function was not declared before");
+        }
+    }
 
 //  END OF CLASS
 }
