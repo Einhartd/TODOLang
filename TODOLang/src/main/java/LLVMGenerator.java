@@ -22,20 +22,34 @@ class LLVMGenerator{
    static int br = 0;
    static Stack<Breaker> breakers = new Stack<>();
 
+   // Function declaration
 
    //Function call
    static void callFunction(VarType type, String id, List<Value> args){
+      String writeType = "";
+      switch (type){
+         case INT -> writeType = "i32";
+         case DOUBLE -> writeType = "double";
+         case BOOL -> writeType = "i1";
+         case VOID -> writeType = "void";
+         default -> throw new IllegalArgumentException("Unknown type: " + type);
+      }
       // check if list of args is empty
       if(args.isEmpty() && type == VarType.VOID){
          // it means that the function is void
-         main_text += "%"+reg+" = call "+type+" "+id+"()\n";
+         main_text += "%"+reg+" = call "+writeType+" "+id+"()\n";
       }
       else{
          // it means that the function is not void
-         main_text += "%"+reg+" = call "+type+" "+id+"(";
+         main_text += "%"+reg+" = call "+writeType+" "+id+"(";
          for(int i = 0; i < args.size(); i++){
-            args.get(i);
-            main_text += args.get(i).name+" "+args.get(i).type;
+            switch (args.get(i).type) {
+               case INT -> writeType = "i32";
+               case DOUBLE -> writeType = "double";
+               case BOOL -> writeType = "i1";
+               default -> throw new IllegalArgumentException("Unknown type: " + args.get(i).type);
+            }
+            main_text += writeType+" "+args.get(i).name;
             if(i != args.size() - 1){
                main_text += ", ";
             }
@@ -43,6 +57,53 @@ class LLVMGenerator{
          main_text += ")\n";
       }
       reg++;
+   }
+
+   //  Start of function declaration
+   static void defineFunc(String id, VarType type){
+      String definedType = "";
+      switch (type) {
+         case INT -> definedType = "i32";
+         case DOUBLE -> definedType = "double";
+         case BOOL -> definedType = "i1";
+         case VOID -> definedType = "void";
+         default -> throw new IllegalArgumentException("Unknown type: " + type);
+      }
+      main_text += "define "+definedType+" "+id;
+   }
+
+   static void addFuncParams(List<Value> args){
+      String argType = "";
+      main_text += "(";
+      for(int i = 0; i < args.size(); i++){
+         switch (args.get(i).type) {
+            case INT -> argType = "i32";
+            case DOUBLE -> argType = "double";
+            case BOOL -> argType = "i1";
+            default -> throw new IllegalArgumentException("Unknown type: " + args.get(i).type);
+         }
+         main_text += argType+" "+args.get(i).name;
+         if(i != args.size() - 1){
+            main_text += ", ";
+         }
+      }
+      main_text += ") nounwind{\n";
+   }
+
+   static void ret(VarType type, String id){
+      String retType = "";
+      switch (type){
+         case INT -> retType = "i32";
+         case DOUBLE -> retType = "double";
+         case BOOL -> retType = "i1";
+         case VOID -> retType = "void";
+         default -> throw new IllegalArgumentException("Unknown type: " + type);
+      }
+      main_text += "ret "+retType+" "+id+"\n";
+   }
+
+   static void endFunc(){
+      main_text += "}\n";
    }
 
    static void condStartIf(String id){
@@ -138,7 +199,7 @@ class LLVMGenerator{
          case DOUBLE -> valType = "double";
          case BOOL -> valType = "i1";
       }
-      main_text += "store "+valType+" " + value + ", i1* " + id + "\n";
+      main_text += "store "+valType+" " + value + ", ptr " + id + "\n";
    }
 
    static void loadVariable(String id, VarType type){
@@ -360,12 +421,16 @@ class LLVMGenerator{
       text += "@strs = constant [3 x i8] c\"%d\\00\"\n";
       text += "@strsd = constant [4 x i8] c\"%lf\\00\"\n";
       text += header_text;
-      text += "define i32 @main() nounwind{\n";
-      text += main_text;
-      text += "ret i32 0 }\n";
+      
+      // Only add main function wrapper if there's no @main function in the code
+      if (!main_text.contains("define i32 @main(")) {
+          text += "define i32 @main() nounwind{\n";
+          text += main_text;
+          text += "ret i32 0 }\n";
+      } else {
+          text += main_text;
+      }
+      
       return text;
    }
-
-
-
 }

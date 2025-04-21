@@ -1,7 +1,6 @@
 import java.util.HashMap;
 import java.util.List;
 import java.util.Stack;
-import java.util.List;
 import java.util.ArrayList;
 
 // enum for storing types of variables and variables itself
@@ -42,18 +41,19 @@ class functionValue{
 public class LLVMActions extends TODOLangBaseListener{
 
     //  Hashmap for variables (only global now) [holds name and type]
-    HashMap<String, Value> variables = new HashMap<String, Value>();
+    HashMap<String, Value> variables = new HashMap<>();
     //  Stack for values
-    Stack<Value> stack = new Stack<Value>();
+    Stack<Value> stack = new Stack<>();
     //  Stack for types
-    Stack<VarType> typeStack = new Stack<VarType>();
+    Stack<VarType> typeStack = new Stack<>();
 
     //  Hashmap for declared functions (key is name of function, value is functionValue
     HashMap<String, functionValue> functions = new HashMap<>();
 
 
-
-
+    public void createFunctionEntry(String functionName, VarType type, List<VarType> args) {
+        functions.put(functionName, new functionValue(type, args));
+    }
 
     public boolean functionExists(String functionName) {
         return functions.containsKey(functionName);
@@ -126,7 +126,6 @@ public class LLVMActions extends TODOLangBaseListener{
 
     //  OVERRIDES
 
-
     @Override
     public void exitProgram(TODOLangParser.ProgramContext ctx) {
         System.out.println( LLVMGenerator.generate() );
@@ -147,6 +146,8 @@ public class LLVMActions extends TODOLangBaseListener{
             typeStack.push(VarType.BOOL);
         } else if (ctx.DOUBLE_TYPE() != null){
             typeStack.push(VarType.DOUBLE);
+        } else if (ctx.VOID_TYPE() != null){
+            typeStack.push(VarType.VOID);
         } else {
             error(ctx.getStart().getLine(), "incorrect type");
         }
@@ -158,7 +159,7 @@ public class LLVMActions extends TODOLangBaseListener{
      */
     @Override
     public void exitPrimary(TODOLangParser.PrimaryContext ctx) {
-        if (ctx.getChildCount() == 1) {
+        if (ctx.getChildCount() == 1 && ctx.functionCall() == null) {
             Value value;
             // If primary is a number or a real number
             if (ctx.NUMBER() != null) {
@@ -197,27 +198,24 @@ public class LLVMActions extends TODOLangBaseListener{
 
     //  Handles assignment procedure
     @Override
-    public void exitAssignment(TODOLangParser.AssignmentContext ctx){
-        String variableName = ctx.ID().getText();
-        //Check if variable was declared before (check for key in hashmap)
-        if(variableExists(variableName)){
-            //  If true then get value from stack and check if it is the same type
+    public void exitAssignment(TODOLangParser.AssignmentContext ctx) {
+        String varName = ctx.ID().getText();
+        if (variableExists(varName)) {
             Value value = stack.pop();
-            VarType variableType = variables.get(variableName).type;
-            if(value.type == variableType){
-                //  Generate llvm code (store value)
-                LLVMGenerator.assignVal(getVarRegister(variableName), value.name, variableType);
-            } else if (value.type == VarType.VARIABLE){
-                //  Detect variable type then load it. Remember the number of load register
-                loadValue(value);
-                String register = "%"+ (LLVMGenerator.reg - 1);
-                LLVMGenerator.assignVal(getVarRegister(variableName), register, variableType);
-            } else{
-                error(ctx.getStart().getLine(), "incorrect assignment; value is not the same type as variable");
-            }
-        }else error(ctx.getStart().getLine(), "incorrect assignment; variable was not declared!");
-    }
+            VarType varType = variables.get(varName).type;
 
+            if (value.type == varType) {
+                LLVMGenerator.assignVal(getVarRegister(varName), value.name, varType);
+            } else if (value.type == VarType.VARIABLE) {
+                loadValue(value);
+                LLVMGenerator.assignVal(getVarRegister(varName), "%" + (LLVMGenerator.reg - 1), varType);
+            } else {
+                error(ctx.getStart().getLine(), "Cannot assign " + value.type + " to " + varType);
+            }
+        } else {
+            error(ctx.getStart().getLine(), "Variable " + varName + " is not declared");
+        }
+    }
 
     //  Handles declaration procedure
     @Override
@@ -258,7 +256,6 @@ public class LLVMActions extends TODOLangBaseListener{
 
     }
 
-
     // Handles unary operations such as negation and logical NOT
     @Override
     public void exitUnary(TODOLangParser.UnaryContext ctx) {
@@ -294,7 +291,7 @@ public class LLVMActions extends TODOLangBaseListener{
 
     private void handleVariableNegation(Value value) {
         String variableName = value.name;
-        String register="";
+        String register;
         LLVMGenerator.negVal(loadValue(value), getVarType(variableName));
         register = "%" + (LLVMGenerator.reg - 1);
         LLVMGenerator.assignVal(getVarRegister(variableName), register, getVarType(variableName));
@@ -360,7 +357,6 @@ public class LLVMActions extends TODOLangBaseListener{
         }
     }
 
-
     @Override
     public void exitReadStatement(TODOLangParser.ReadStatementContext ctx) {
         String variableName = ctx.ID().getText();
@@ -372,7 +368,6 @@ public class LLVMActions extends TODOLangBaseListener{
             error(ctx.getStart().getLine(), "Variable " + variableName + " is not declared");
         }
     }
-
 
     @Override
     public void exitAddsub(TODOLangParser.AddsubContext ctx){
@@ -760,7 +755,7 @@ public class LLVMActions extends TODOLangBaseListener{
         Value checkVal;
         List<VarType> checkArgs = new ArrayList<>();
         List<Value> args = new ArrayList<>();
-        String varReg="";
+        String varReg;
 
         //  Get id of declared function and add @
         String id = "@"+ctx.ID().getText();
@@ -784,10 +779,13 @@ public class LLVMActions extends TODOLangBaseListener{
             checkVal = tempStack.pop();
 
             //  Add type of value to checkargs list
-            checkArgs.add(getVarType(checkVal.name));
+            //checkArgs.add(getVarType(checkVal.name));
 
             //  Check if value is a variable
             if(checkVal.type == VarType.VARIABLE){
+
+                //  Add type of value to checkargs list
+                checkArgs.add(getVarType(checkVal.name));
 
                 //  Load value and get register of var
                 varReg = loadValue(checkVal);
@@ -795,7 +793,8 @@ public class LLVMActions extends TODOLangBaseListener{
                 //  Add register to args with type
                 args.add(new Value(varReg, getVarType(checkVal.name)));
             }else {
-
+                //  Add type of value to checkargs list
+                checkArgs.add(checkVal.type);
                 //  Add value to args
                 args.add(checkVal);
             }
@@ -809,11 +808,207 @@ public class LLVMActions extends TODOLangBaseListener{
 
                 //  Get llvm code
                 LLVMGenerator.callFunction(getFunctionType(id), id, args);
+                //  Check if function is not void
+                if(getFunctionType(id) != VarType.VOID){
+                    //  Push return value to stack
+                    // This is a critical part of the function call process:
+                    // 1. When a function returns a non-void value, it stores the result in a register
+                    // 2. We push this register (with its type) onto the stack as a Value object
+                    // 3. This Value can then be used in assignments, expressions, etc.
+                    // 4. The register name is "%"+(LLVMGenerator.reg-1) because LLVMGenerator.callFunction
+                    //    increments the register counter after allocating a register for the return value
+                    stack.push(new Value("%"+(LLVMGenerator.reg-1), getFunctionType(id)));
+                }
             }
         } else {
             error(ctx.getStart().getLine(), "Function was not declared before");
         }
     }
+
+    //  FUNCTION DECLARATION
+    @Override
+    public void enterFunctionDeclaration(TODOLangParser.FunctionDeclarationContext ctx) {
+        //  Get type of function and id and add @
+        VarType funcType = VarType.UNKNOWN;
+        Object typeToken = null;
+        if (ctx.INTEGER_TYPE() != null) typeToken = ctx.INTEGER_TYPE();
+        else if (ctx.BOOL_TYPE() != null) typeToken = ctx.BOOL_TYPE();
+        else if (ctx.DOUBLE_TYPE() != null) typeToken = ctx.DOUBLE_TYPE();
+        else if (ctx.VOID_TYPE() != null) typeToken = ctx.VOID_TYPE();
+        if (typeToken != null) {
+            switch (typeToken.toString()) {
+                case "TODOint":
+                    funcType = VarType.INT;
+                    break;
+                case "TODObool":
+                    funcType = VarType.BOOL;
+                    break;
+                case "TODOdouble":
+                    funcType = VarType.DOUBLE;
+                    break;
+                case "TODOvoid":
+                    funcType = VarType.VOID;
+                    break;
+                default:
+                    error(ctx.getStart().getLine(), "Invalid function type");
+                    break;
+            }
+        } else {
+            error(ctx.getStart().getLine(), "Invalid function type");
+        }
+        //  Create id of function
+        String id = "@"+ctx.ID().getText();
+        //  Check if function was declared before
+        if(functionExists(id)){
+            error(ctx.getStart().getLine(), "Function was already declared before");
+        } else {
+            //  Add function to functions list with empty list for now which will be filled later
+            createFunctionEntry(id, funcType, new ArrayList<>());
+            //  Start of defining function in llvm
+            LLVMGenerator.defineFunc(id, funcType);
+            //  Add func name to stack
+            stack.push(new Value(id, VarType.VARIABLE));
+
+            //  Check if function does not have parameters
+            if(ctx.parameterList() == null){
+                stack.pop();
+                LLVMGenerator.addFuncParams(new ArrayList<>());
+            }
+
+            //  Push func type to typestack
+            typeStack.push(funcType);
+        }
+
+
+    }
+
+    @Override
+    public void exitParameter(TODOLangParser.ParameterContext ctx){
+        //  Get id of parameter
+        String id = "%"+ctx.ID().getText();
+        //  Get type from typestack
+        VarType type = typeStack.pop();
+        //  Push param to stack
+        stack.push(new Value(id, type));
+    }
+
+    @Override
+    public void exitParameterList(TODOLangParser.ParameterListContext ctx){
+        //  Create tempstack
+        Stack<Value> tempStack = new Stack<>();
+
+        //  Count num of parameters (children)
+        int children = ctx.getChildCount();
+        //  Filter children name to get num of parameters
+        float numArgs = (float) (children * 0.5 + 0.5);
+        children  = (int) numArgs;
+        //  Pop values from stack equal to num of children and push to tempstack
+        for (int i = 0; i < children; i++) {
+            tempStack.push(stack.pop());
+        }
+        //  Pop function from stack
+        Value func = stack.pop();
+
+        //  Create list for function args
+        List<Value> args = new ArrayList<>();
+        //  Create list for args types
+        List<VarType> checkArgs = new ArrayList<>();
+
+        // go through tempstack and add values to args
+        while (!tempStack.isEmpty()) {
+
+            //  Pop value from tempstack
+            Value checkVal = tempStack.pop();
+            //  Add value to args
+            args.add(checkVal);
+            //  Add type of value to checkargs list
+            checkArgs.add(checkVal.type);
+
+            //  Push back checkVal to stack (for later use)
+            stack.push(checkVal);
+        }
+
+        //  Add args types to function hashmap
+        functions.get(func.name).args = checkArgs;
+
+        //  Write args to llvm
+        LLVMGenerator.addFuncParams(args);
+    }
+
+    @Override
+    public void enterFunctionBlock(TODOLangParser.FunctionBlockContext ctx) {
+        Value arg;
+        //  **Init new scope
+        //  TODO
+        //  Pop all values from stack (arguments)
+        while (!stack.empty()) {
+            //  Get arg from stack
+            arg = stack.pop();
+            //  Prepare name of var
+            String name = arg.name.replace("%", "");
+            //  Check if variable was declared before
+            if(variableExists(name)){
+                //  return error
+                error(ctx.getStart().getLine(), "Variable was already declared before");
+            }else {
+                //  Alloc new var
+                LLVMGenerator.declareVariable(arg.type);
+                //  Add variable to variables list
+                variables.put(name, new Value("%"+(LLVMGenerator.reg-1), arg.type));
+                //  Store arg in new variable
+                LLVMGenerator.assignVal("%"+(LLVMGenerator.reg-1), arg.name, arg.type);
+            }
+        }
+    }
+
+    @Override
+    public void exitReturnStatement(TODOLangParser.ReturnStatementContext ctx){
+        //  Pop value from stack
+        Value val = stack.pop();
+        //  Pop func type from stack
+        VarType funcType = typeStack.pop();
+        //  Check if val is variable
+        if (val.type == VarType.VARIABLE) {
+            //  Check if var type is the same as func type
+            if (getVarType(val.name) == funcType) {
+                //  Load value
+                //  Return value
+                LLVMGenerator.ret(getVarType(val.name), loadValue(val));
+            }else {
+                error(ctx.getStart().getLine(), "Invalid return type");
+            }
+
+        }else if (val.type == funcType) {   // This is normal value (not variable)
+            //  llvm
+            LLVMGenerator.ret(funcType, val.name);
+        }else {
+            error(ctx.getStart().getLine(), "Invalid return type");
+        }
+        //  Push back type of func to typestack
+        typeStack.push(funcType);
+    }
+
+    @Override
+    public void exitFunctionBlock(TODOLangParser.FunctionBlockContext ctx){
+        //  Write end of function
+        LLVMGenerator.endFunc();
+        //  Pop func type from typestack
+        VarType funcType = typeStack.pop();
+        //  Check for returnStatement if it exists
+        if(ctx.returnStatement() != null){
+            // If func type is void and return statement exists
+            if(funcType == VarType.VOID){
+                error(ctx.getStart().getLine(), "Void function cannot have return statement");
+            }
+        }
+    }
+
+    @Override
+    public void exitFunctionDeclaration(TODOLangParser.FunctionDeclarationContext ctx){
+        //  End scope
+        //  TODO
+    }
+
 
 //  END OF CLASS
 }

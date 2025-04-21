@@ -1,0 +1,11 @@
+TODOdouble test(TODOdouble x) {
+    TODOdouble y = x+1.0;
+    TODOreturn y;
+}
+
+TODOint main() {
+    TODOdouble z = 3.14;
+    TODOdouble result = test(z);
+    TODOprint result;
+    TODOreturn 0;
+}

@@ -20,7 +20,6 @@ statement
     | conditional       // If statement
     | loop
     | functionDeclaration
-    | returnStatement
     ;
 
 // Function declaration
@@ -37,7 +36,7 @@ parameter
     ;
 
 functionBlock
-    : '{' statement* '}'
+    : '{' statement* returnStatement? '}'
     ;
 
 returnStatement

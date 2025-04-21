@@ -377,6 +377,38 @@ public class TODOLangCompilerTest {
         System.err.println("Program output: " + output + "\n\n");
     }
 
+    @Test
+    public void basicFunctionTest() throws Exception {
+        // Create test file directory if it doesn't exist
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
 
+        // Create test file with source code
+        Path testFile = testDir.resolve("mainFuncTest.todo");
+
+        // Read source from file
+        String source = readSourceFromFile(testFile.toString());
+        String llvmIR = compile(source);
+        String output = runLLVM(llvmIR);
+        assertEquals("1", output, "Program should print 1");
+        System.err.println("Program output: " + output + "\n\n");
+    }
+
+    @Test
+    public void multipleFunctionTest() throws Exception {
+        // Create test file directory if it doesn't exist
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+
+        // Create test file with source code
+        Path testFile = testDir.resolve("multipleFunc.todo");
+
+        // Read source from file
+        String source = readSourceFromFile(testFile.toString());
+        String llvmIR = compile(source);
+        String output = runLLVM(llvmIR);
+        assertEquals("4.140000", output, "Program should print 4.140000");
+        System.err.println("Program output: " + output + "\n\n");
+    }
 
 }
