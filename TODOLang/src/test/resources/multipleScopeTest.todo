@@ -1,0 +1,12 @@
+TODOint z = 30;
+
+TODOint main() {
+
+    TODOif (z>10) {
+
+        TODOint z = 10;
+        TODOprint z;
+
+    }
+    TODOreturn 0;
+}

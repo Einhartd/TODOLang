@@ -1,10 +1,14 @@
-TODOint x = 3;
-TODOif (x > 0) {
-    x = x + 1;
-    TODOif (x == 1) {
+TODOint main(){
+    TODOint x = 3;
+    TODOif (x > 0) {
         x = x + 1;
-    }TODOelse {
-        x = x + 2;
+        TODOif (x == 1) {
+            x = x + 1;
+        }TODOelse {
+            x = x + 2;
+        }
     }
+    TODOprint x;
+
+    TODOreturn 0;
 }
-TODOprint x;

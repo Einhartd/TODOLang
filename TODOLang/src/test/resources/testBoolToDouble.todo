@@ -1,0 +1,6 @@
+TODOint main(){
+    TODObool x = false;
+    TODOdouble y = (TODOdouble)x;
+    TODOprint y;
+    TODOreturn 0;
+}

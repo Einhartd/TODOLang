@@ -41,8 +41,9 @@ class functionValue{
 public class LLVMActions extends TODOLangBaseListener{
 
     //  Hashmap for variables (only global now) [holds name and type]
-    HashMap<String, Value> variables = new HashMap<>(); // REFACTOR
-
+    //HashMap<String, Value> variables = new HashMap<>(); // used as filler to list of scopes
+    //  Handles scopes
+    List<HashMap<String, Value>> scope = new ArrayList<>();
 
     //  Stack for values
     Stack<Value> stack = new Stack<>();
@@ -53,45 +54,75 @@ public class LLVMActions extends TODOLangBaseListener{
     HashMap<String, functionValue> functions = new HashMap<>();
 
 
-    public void createFunctionEntry(String functionName, VarType type, List<VarType> args) {
-        functions.put(functionName, new functionValue(type, args));
-    }
-
-    public boolean functionExists(String functionName) {
-        return functions.containsKey(functionName);
-    }
-
-    public List<VarType> getFunctionArgs(String functionName) { return functions.get(functionName).args; }
-
-    public VarType getFunctionType(String functionName) { return functions.get(functionName).type; }
-
+    //  VARIABLES HANDLING (REFACTOR)
 
     public void addVariable(String name, Value value) {
-        variables.put(name, value);
+        //  Add variable to the last hashmap in scope
+        scope.get(scope.size() - 1).put(name, value);
     }
 
     //  Helper method to check variable register
     public String getVarRegister(String varName) {
-        return variables.get(varName).name;
-    }   //REFACTOR
+        //  Check if variable was declared before
+        if (variableExists(varName)) {
+            //  Go through scopes and get register
+            for (int i = scope.size() - 1; i >= 0; i--) {
+                if (scope.get(i).containsKey(varName)) {
+                    String reg = scope.get(i).get(varName).name;
+                    return reg;
+                }
+            }
+        }else {
+            error(0, "Variable " + varName + " was not declared");
+            return "null";
+        }
+        return "null";
+    }   //TODO
 
     //  Helper method to get variable type
-    public VarType getVarType(String varName) { // REFACTOR
-        return variables.get(varName).type;
+    public VarType getVarType(String varName) { // TODO
+        //  Check if variable was declared before
+        if (variableExists(varName)) {
+            //  Go through scopes and get type
+            for (int i = scope.size() - 1; i >= 0; i--) {
+                if (scope.get(i).containsKey(varName)) {
+                    VarType type = scope.get(i).get(varName).type;
+                    return type;
+                }
+            }
+        }else {
+            error(0, "Variable " + varName + " was not declared");
+        }
+        //
+        return VarType.UNKNOWN;
     }
+
 
     // Prepares value (number, reg and variable)
     private String loadValue(Value value) {
         if (isVariable(value)) {
             LLVMGenerator.loadVariable(getVarRegister(value.name), getVarType(value.name));
-            return "%" + (LLVMGenerator.reg - 1);
+            return "%" + (LLVMGenerator.reg-1);
         }
         return value.name;
     }
 
     public boolean variableExists(String varName) {
-        return variables.containsKey(varName);
+        //  Check if variable was declared before (start from last element in list to the first one)
+        for (int i = scope.size() - 1; i >= 0; i--) {
+            if (scope.get(i).containsKey(varName)) {
+                return true;
+            }
+        }
+        return false;
+        //  If variable was declared before, return true
+        //  Else return false
+
     }   //  REFACTOR
+
+    public boolean variableExistsInScope(String varName) {
+        return scope.get(scope.size() - 1).containsKey(varName);
+    }
 
 
     // CODE TO HANDLE TYPE CHECKING OF TWO VALUES
@@ -129,13 +160,52 @@ public class LLVMActions extends TODOLangBaseListener{
         return value.type == VarType.VARIABLE;
     }
 
+    // END OF VARIABLES HANDLING
 
+
+
+    public void createFunctionEntry(String functionName, VarType type, List<VarType> args) {
+        functions.put(functionName, new functionValue(type, args));
+    }
+
+    public boolean functionExists(String functionName) {
+        return functions.containsKey(functionName);
+    }
+
+    public List<VarType> getFunctionArgs(String functionName) { return functions.get(functionName).args; }
+
+    public VarType getFunctionType(String functionName) { return functions.get(functionName).type; }
 
     //  OVERRIDES
 
     @Override
+    public void enterProgram(TODOLangParser.ProgramContext ctx) {
+        //  Create global scope
+        scope.add(new HashMap<String, Value>());
+    }
+
+    @Override
     public void exitProgram(TODOLangParser.ProgramContext ctx) {
+        //  End global scope
+        if (!scope.isEmpty()) {
+            scope.remove(scope.size() - 1);
+        }
+
         System.out.println( LLVMGenerator.generate() );
+    }
+
+    @Override
+    public void enterBlock(TODOLangParser.BlockContext ctx) {
+        //  Create local scope
+        scope.add(new HashMap<String, Value>());
+    }
+
+    @Override
+    public void exitBlock(TODOLangParser.BlockContext ctx) {
+        //  End local scope
+        if (!scope.isEmpty()) {
+            scope.remove(scope.size() - 1);
+        }
     }
 
     //  Handles errors
@@ -234,30 +304,72 @@ public class LLVMActions extends TODOLangBaseListener{
         // Get type, ID, and check if variable was declared before
         VarType type = typeStack.pop();
         String variableName = ctx.ID().getText();
-        //  SAME VARIABLE SHOULDN'T EXIST IN THE SAME SCOPE
-        if(!variableExists(variableName)){
-            LLVMGenerator.declareVariable(type);
 
-
-            String reg = String.valueOf(LLVMGenerator.reg-1);
-            addVariable(variableName, new Value(scopeType+reg, type));
-
-            // Check if declaration also has assignment (expression)
-            if(ctx.expression()!=null){
-                Value value = stack.pop();
-                // Check if value from stack is variable and assign if necessary
-                if(value.type == VarType.VARIABLE){
-                    VarType variableType = getVarType(value.name);
-                    loadValue(value);
-                    LLVMGenerator.assignVal(getVarRegister(variableName), "%"+(LLVMGenerator.reg-1), variableType);
-                } else {
-                    LLVMGenerator.assignVal(getVarRegister(variableName), value.name, getVarType(variableName));
+        //  Check if there is only one scope in the list
+        if(scope.size() == 1){
+            //  That means we are declaring global variables now
+            //  Check if same global variable wasn't declared before
+            if(!variableExists(variableName)){
+                //  Check if there is value assigned to variable
+                if(ctx.expression()!=null){
+                    //  Pop value from stack
+                    Value value = stack.pop();
+                    //  Check if value is the same type as variable
+                    if(value.type == type){
+                        //  Put variable in scope
+                        addVariable(variableName, new Value("@"+variableName, type));
+                        //  declare global variable
+                        LLVMGenerator.declareGlobalVariable("@"+variableName, type, value.name);
+                    }
+                }else{
+                    //  Put variable in scope
+                    addVariable(variableName, new Value("@"+variableName, type));
+                    //  Declare global variable equal to 0
+                    switch (type){
+                        case INT -> LLVMGenerator.declareGlobalVariable("@"+variableName, VarType.INT, "0");
+                        case DOUBLE -> LLVMGenerator.declareGlobalVariable("@"+variableName, VarType.DOUBLE, "0.0");
+                        case BOOL -> LLVMGenerator.declareGlobalVariable("@"+variableName, VarType.BOOL, "0");
+                        default -> error(ctx.getStart().getLine(), "Unknown type: " + type);
+                    }
                 }
             }
-        } else {
-            error(ctx.getStart().getLine(), "variable can't be declared!");
-        }
 
+        }else { //  Declaring local variable
+            //  I need to check if variable was declared before only in the last scope
+            if(!variableExistsInScope(variableName)){
+                LLVMGenerator.declareVariable(type);
+
+                String reg = String.valueOf(LLVMGenerator.reg-1);
+                addVariable(variableName, new Value(scopeType+reg, type));
+
+                // Check if declaration also has assignment (expression)
+                if(ctx.expression()!=null){
+                    Value value = stack.pop();
+                    // Check if value from stack is variable and assign if necessary
+                    if(value.type == VarType.VARIABLE){
+                        VarType variableType = getVarType(value.name);
+                        // Check if value is the same type as declared variable
+                        if (type==variableType){
+                            loadValue(value);
+                            LLVMGenerator.assignVal(getVarRegister(variableName), "%"+(LLVMGenerator.reg-1), variableType);
+                        }else {
+                            // error - not the same type of value and variable
+                            error(ctx.getStart().getLine(), "variable and value have different type");
+                        }
+                    } else {
+                        //  Check for types
+                        if (value.type == type){
+                            LLVMGenerator.assignVal(getVarRegister(variableName), value.name, getVarType(variableName));
+                        }else {
+                            // error - not the same type of value and variable
+                            error(ctx.getStart().getLine(), "variable and value have different type");
+                        }
+                    }
+                }
+            } else {
+                error(ctx.getStart().getLine(), "variable can't be declared!");
+            }
+        }
     }
 
     // Handles unary operations such as negation and logical NOT
@@ -695,10 +807,11 @@ public class LLVMActions extends TODOLangBaseListener{
 
     @Override
     public void exitLoopCondition(TODOLangParser.LoopConditionContext ctx) {
-        // Pop value
+        // Pop value from the expression
         Value value = stack.pop();
-        // Pop counter
-        Value counter = stack.pop();
+        // Get counter (pushed in enterLoop)
+        Value counter = stack.peek(); // Use peek instead of pop to keep it on the stack
+        
         // Check type
         if (value.type == VarType.INT) {
             // Load counter
@@ -707,8 +820,7 @@ public class LLVMActions extends TODOLangBaseListener{
             LLVMGenerator.cmpI32("<", "%"+(LLVMGenerator.reg-1), loadValue(value));
             //  Prepare br llvm
             LLVMGenerator.condBreakLoop("%"+(LLVMGenerator.reg-1));
-            //  Push counter back to stack
-            stack.push(counter);
+            // No need to push counter back since we peeked instead of popped
         } else {
             error(ctx.getStart().getLine(), "Invalid type for loop condition");
         }
@@ -722,7 +834,7 @@ public class LLVMActions extends TODOLangBaseListener{
 
     @Override
     public void exitLoopBlock(TODOLangParser.LoopBlockContext ctx) {
-        //  Pop counter
+        //  Get counter (we used peek in exitLoopCondition)
         Value counter = stack.pop();
         //  Counters name i e.g. %1 but our load methods add % before so we need to change that
         //  Load counter
@@ -832,6 +944,9 @@ public class LLVMActions extends TODOLangBaseListener{
     //  FUNCTION DECLARATION
     @Override
     public void enterFunctionDeclaration(TODOLangParser.FunctionDeclarationContext ctx) {
+        //  **Init new scope
+        scope.add(new HashMap<String, Value>());
+
         //  Get type of function and id and add @
         VarType funcType = VarType.UNKNOWN;
         Object typeToken = null;
@@ -942,8 +1057,6 @@ public class LLVMActions extends TODOLangBaseListener{
     @Override
     public void enterFunctionBlock(TODOLangParser.FunctionBlockContext ctx) {
         Value arg;
-        //  **Init new scope
-        //  TODO
         //  Pop all values from stack (arguments)
         while (!stack.empty()) {
             //  Get arg from stack
@@ -994,10 +1107,14 @@ public class LLVMActions extends TODOLangBaseListener{
 
     @Override
     public void exitFunctionBlock(TODOLangParser.FunctionBlockContext ctx){
-        //  Write end of function
-        LLVMGenerator.endFunc();
         //  Pop func type from typestack
         VarType funcType = typeStack.pop();
+        if(funcType==VarType.VOID){
+            LLVMGenerator.retVoid();
+        }
+        //  Write end of function
+        LLVMGenerator.endFunc();
+
         //  Check for returnStatement if it exists
         if(ctx.returnStatement() != null){
             // If func type is void and return statement exists
@@ -1009,9 +1126,12 @@ public class LLVMActions extends TODOLangBaseListener{
 
     @Override
     public void exitFunctionDeclaration(TODOLangParser.FunctionDeclarationContext ctx){
-        //  End scope
-        //  TODO
+        //  End local scope
+        if (!scope.isEmpty()) {
+            scope.remove(scope.size() - 1);
+        }
     }
+
 
 
 //  END OF CLASS

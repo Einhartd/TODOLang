@@ -1,0 +1,6 @@
+TODOint main(){
+    TODOint x = 2;
+    x = 2;
+    TODOprint x;
+    TODOreturn 0;
+}

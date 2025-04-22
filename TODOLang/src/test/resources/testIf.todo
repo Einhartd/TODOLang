@@ -1,0 +1,7 @@
+TODOint main(){
+    TODOint x = 3;
+    TODOif (x == 3) {
+        TODOprint x;
+    }
+    TODOreturn 0;
+}

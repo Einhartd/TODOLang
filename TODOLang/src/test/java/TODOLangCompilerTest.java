@@ -100,25 +100,43 @@ public class TODOLangCompilerTest {
 
     @Test
     public void testPrintValue() throws Exception {
-        String source = "TODOint x = 5; TODOprint x;";
+        // Create test file directory if it doesn't exist
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+
+        Path testFile = testDir.resolve("testPrint.todo");
+        // Read source from file
+        String source = readSourceFromFile(testFile.toString());
         String llvmIR = compile(source);
         String output = runLLVM(llvmIR);
         assertEquals("5", output, "Program should print 5");
-        System.err.println("Program output: " + output+"\n\n");
+        System.err.println("Program output: " + output + "\n\n");
     }
 
     @Test
     public void testAssign() throws Exception {
-        String source = "TODOint x; x = 20; TODOprint x;";
+        // Create test file directory if it doesn't exist
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+
+        Path testFile = testDir.resolve("testAssign.todo");
+        // Read source from file
+        String source = readSourceFromFile(testFile.toString());
         String llvmIR = compile(source);
         String output = runLLVM(llvmIR);
         assertEquals("20", output, "Program should print 20");
-        System.err.println("Program output: " + output+"\n\n");
+        System.err.println("Program output: " + output + "\n\n");
     }
 
     @Test
     public void testReadValue() throws Exception {
-        String source = "TODOint x; TODOread x; TODOprint x;";
+        // Create test file directory if it doesn't exist
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+
+        Path testFile = testDir.resolve("testReadValue.todo");
+        // Read source from file
+        String source = readSourceFromFile(testFile.toString());
         String llvmIR = compile(source);
         
         // Print LLVM IR for debugging
@@ -165,34 +183,58 @@ public class TODOLangCompilerTest {
 
     @Test
     public void testIntDeclarationAndAssign() throws Exception {
-        String source = "TODOint x = 2; x = 2; TODOprint x;";
+        // Create test file directory if it doesn't exist
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+
+        Path testFile = testDir.resolve("testIntDeclareAssign.todo");
+        // Read source from file
+        String source = readSourceFromFile(testFile.toString());
         String llvmIR = compile(source);
         String output = runLLVM(llvmIR);
         assertEquals("2", output, "Program should print 2");
-        System.err.println("Program output: "+output+"\n\n");
+        System.err.println("Program output: " + output+"\n\n");
     }
 
     @Test
     public void testDoubleDeclarationAndAssign() throws Exception {
-        String source = "TODOdouble x = 7.0; x = 5.0; TODOprint x;";
+        // Create test file directory if it doesn't exist
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+
+        Path testFile = testDir.resolve("testDoubleDeclareAssign.todo");
+        // Read source from file
+        String source = readSourceFromFile(testFile.toString());
         String llvmIR = compile(source);
         String output = runLLVM(llvmIR);
-        assertEquals("5.000000", output, "Program should print 5.000000");
-        System.err.println("Program output: "+output+"\n\n");
+        assertEquals("5.000000", output, "Program should print 5.0");
+        System.err.println("Program output: " + output+"\n\n");
     }
 
     @Test
     public void testBoolDeclarationAndAssign() throws Exception {
-        String source = "TODObool x = false; x = true; TODOprint x;";
+        // Create test file directory if it doesn't exist
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+
+        Path testFile = testDir.resolve("testBoolDeclareAssign.todo");
+        // Read source from file
+        String source = readSourceFromFile(testFile.toString());
         String llvmIR = compile(source);
         String output = runLLVM(llvmIR);
         assertEquals("1", output, "Program should print 1");
-        System.err.println("Program output: "+output+"\n\n");
+        System.err.println("Program output: " + output+"\n\n");
     }
 
     @Test
     public void testAdd() throws Exception {
-        String source = "TODOint x; x = 1+2+3-4; TODOprint x;";
+        // Create test file directory if it doesn't exist
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+
+        Path testFile = testDir.resolve("testAdd.todo");
+        // Read source from file
+        String source = readSourceFromFile(testFile.toString());
         String llvmIR = compile(source);
         String output = runLLVM(llvmIR);
         assertEquals("2", output, "Program should print 2");
@@ -201,7 +243,13 @@ public class TODOLangCompilerTest {
 
     @Test
     public void testMultiply() throws Exception {
-        String source = "TODOdouble x; x = 1.0*2.0/2.0; x= x*3.0; TODOprint x;";
+        // Create test file directory if it doesn't exist
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+
+        Path testFile = testDir.resolve("testMultiply.todo");
+        // Read source from file
+        String source = readSourceFromFile(testFile.toString());
         String llvmIR = compile(source);
         String output = runLLVM(llvmIR);
         assertEquals("3.000000", output, "Program should print 3.000000");
@@ -210,7 +258,13 @@ public class TODOLangCompilerTest {
 
     @Test
     public void unaryAddMult() throws Exception {
-        String source = "TODOint x; TODOint y = -6; x = 3+y*y; TODOprint x;";
+        // Create test file directory if it doesn't exist
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+
+        Path testFile = testDir.resolve("testUnaryAddMult.todo");
+        // Read source from file
+        String source = readSourceFromFile(testFile.toString());
         String llvmIR = compile(source);
         String output = runLLVM(llvmIR);
         assertEquals("39", output, "Program should print 39");
@@ -219,7 +273,13 @@ public class TODOLangCompilerTest {
 
     @Test
     public void testCast() throws Exception {
-        String source = "TODOint x; TODOdouble y = 3.14 x = (TODOint) y; TODOprint x;";
+        // Create test file directory if it doesn't exist
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+
+        Path testFile = testDir.resolve("testCast.todo");
+        // Read source from file
+        String source = readSourceFromFile(testFile.toString());
         String llvmIR = compile(source);
         String output = runLLVM(llvmIR);
         assertEquals("3", output, "Program should print 3");
@@ -228,110 +288,182 @@ public class TODOLangCompilerTest {
 
     @Test
     public void testBool() throws Exception {
-        String source = "TODObool x = true; TODOint y = (TODOint)x; TODOprint y;";
+        // Create test file directory if it doesn't exist
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+
+        Path testFile = testDir.resolve("testBool.todo");
+        // Read source from file
+        String source = readSourceFromFile(testFile.toString());
         String llvmIR = compile(source);
         String output = runLLVM(llvmIR);
         assertEquals("1", output, "Program should print 1");
-        System.err.println("Program output: " + output + "\n\n");
+        System.err.println("Program output: " + output+"\n\n");
     }
 
     @Test
     public void testBoolToDouble() throws Exception {
-        String source = "TODObool x = false; TODOdouble y = (TODOdouble)x; TODOprint y;";
+        // Create test file directory if it doesn't exist
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+
+        Path testFile = testDir.resolve("testBoolToDouble.todo");
+        // Read source from file
+        String source = readSourceFromFile(testFile.toString());
         String llvmIR = compile(source);
         String output = runLLVM(llvmIR);
-        assertEquals("0.000000", output, "Program should print 0");
-        System.err.println("Program output: " + output + "\n\n");
+        assertEquals("0.000000", output, "Program should print 0.000000");
+        System.err.println("Program output: " + output+"\n\n");
     }
 
     @Test
     public void testBoolPrint() throws Exception {
-        String source = "TODObool x = true; TODOprint x;";
+        // Create test file directory if it doesn't exist
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+
+        Path testFile = testDir.resolve("testBoolPrint.todo");
+        // Read source from file
+        String source = readSourceFromFile(testFile.toString());
         String llvmIR = compile(source);
         String output = runLLVM(llvmIR);
         assertEquals("1", output, "Program should print 1");
-        System.err.println("Program output: " + output + "\n\n");
+        System.err.println("Program output: " + output+"\n\n");
     }
 
     @Test
     public void testGreaterThan() throws Exception {
-        String source = "TODOint x = 3; TODOint y = 2; TODObool z = x > y; TODOprint z;";
+        // Create test file directory if it doesn't exist
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+
+        Path testFile = testDir.resolve("testGreaterThan.todo");
+        // Read source from file
+        String source = readSourceFromFile(testFile.toString());
         String llvmIR = compile(source);
         String output = runLLVM(llvmIR);
         assertEquals("1", output, "Program should print 1");
-        System.err.println("Program output: " + output + "\n\n");
+        System.err.println("Program output: " + output+"\n\n");
     }
 
     @Test
     public void testGreaterEqual() throws Exception {
-        String source = "TODOint x = 3; TODOint y = 3; TODObool z = x >= y; TODOprint z;";
+        // Create test file directory if it doesn't exist
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+
+        Path testFile = testDir.resolve("testGreaterEqual.todo");
+        // Read source from file
+        String source = readSourceFromFile(testFile.toString());
         String llvmIR = compile(source);
         String output = runLLVM(llvmIR);
         assertEquals("1", output, "Program should print 1");
-        System.err.println("Program output: " + output + "\n\n");
+        System.err.println("Program output: " + output+"\n\n");
     }
 
     @Test
     public void testLessThan() throws Exception {
-        String source = "TODOint x = 2; TODOint y = 3; TODObool z = x < y; TODOprint z;";
+        // Create test file directory if it doesn't exist
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+
+        Path testFile = testDir.resolve("testLessThan.todo");
+        // Read source from file
+        String source = readSourceFromFile(testFile.toString());
         String llvmIR = compile(source);
         String output = runLLVM(llvmIR);
         assertEquals("1", output, "Program should print 1");
-        System.err.println("Program output: " + output + "\n\n");
+        System.err.println("Program output: " + output+"\n\n");
     }
 
     @Test
     public void testLessEqual() throws Exception {
-        String source = "TODOint x = 3; TODOint y = 3; TODObool z = x <= y; TODOprint z;";
+        // Create test file directory if it doesn't exist
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+
+        Path testFile = testDir.resolve("testLessEqual.todo");
+        // Read source from file
+        String source = readSourceFromFile(testFile.toString());
         String llvmIR = compile(source);
         String output = runLLVM(llvmIR);
         assertEquals("1", output, "Program should print 1");
-        System.err.println("Program output: " + output + "\n\n");
+        System.err.println("Program output: " + output+"\n\n");
     }
 
     @Test
     public void testEquals() throws Exception {
-        String source = "TODOint x = 3; TODOint y = 3; TODObool z = x == y; TODOprint z;";
+        // Create test file directory if it doesn't exist
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+
+        Path testFile = testDir.resolve("testEquals.todo");
+        // Read source from file
+        String source = readSourceFromFile(testFile.toString());
         String llvmIR = compile(source);
         String output = runLLVM(llvmIR);
         assertEquals("1", output, "Program should print 1");
-        System.err.println("Program output: " + output + "\n\n");
+        System.err.println("Program output: " + output+"\n\n");
     }
 
     @Test
     public void testNotEquals() throws Exception {
-        String source = "TODOint x = 3; TODOint y = 3; TODObool z = x != y; TODOprint z;";
+        // Create test file directory if it doesn't exist
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+
+        Path testFile = testDir.resolve("testNotEquals.todo");
+        // Read source from file
+        String source = readSourceFromFile(testFile.toString());
         String llvmIR = compile(source);
         String output = runLLVM(llvmIR);
         assertEquals("0", output, "Program should print 0");
-        System.err.println("Program output: " + output + "\n\n");
+        System.err.println("Program output: " + output+"\n\n");
     }
 
     @Test
     public void testIf() throws Exception {
-        String source = "TODOint x = 3; TODOif (x == 3) { TODOprint x; }";
+        // Create test file directory if it doesn't exist
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+
+        Path testFile = testDir.resolve("testIf.todo");
+        // Read source from file
+        String source = readSourceFromFile(testFile.toString());
         String llvmIR = compile(source);
         String output = runLLVM(llvmIR);
         assertEquals("3", output, "Program should print 3");
-        System.err.println("Program output: " + output + "\n\n");
+        System.err.println("Program output: " + output+"\n\n");
     }
 
     @Test
     public void testNotIf() throws Exception {
-        String source = "TODOint x = 3; TODOif (x < 3) { x = 5; } TODOprint x;";
+        // Create test file directory if it doesn't exist
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+
+        Path testFile = testDir.resolve("testNotIf.todo");
+        // Read source from file
+        String source = readSourceFromFile(testFile.toString());
         String llvmIR = compile(source);
         String output = runLLVM(llvmIR);
         assertEquals("3", output, "Program should print 3");
-        System.err.println("Program output: " + output + "\n\n");
+        System.err.println("Program output: " + output+"\n\n");
     }
 
     @Test
     public void testElse() throws Exception {
-        String source = "TODOint x = 3; TODOif (x < 3) { x = 5; } else { x = 2; } TODOprint x;";
+        // Create test file directory if it doesn't exist
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+
+        Path testFile = testDir.resolve("testElse.todo");
+        // Read source from file
+        String source = readSourceFromFile(testFile.toString());
         String llvmIR = compile(source);
         String output = runLLVM(llvmIR);
         assertEquals("2", output, "Program should print 2");
-        System.err.println("Program output: " + output + "\n\n");
+        System.err.println("Program output: " + output+"\n\n");
     }
 
     @Test
@@ -353,11 +485,17 @@ public class TODOLangCompilerTest {
 
     @Test
     public void loopTest() throws Exception {
-        String source = "TODOint x= 1; TODOloop(3) { x = x + 1; } TODOprint x;";
+        // Create test file directory if it doesn't exist
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+
+        Path testFile = testDir.resolve("testLoop.todo");
+        // Read source from file
+        String source = readSourceFromFile(testFile.toString());
         String llvmIR = compile(source);
         String output = runLLVM(llvmIR);
         assertEquals("4", output, "Program should print 4");
-        System.err.println("Program output: " + output + "\n\n");
+        System.err.println("Program output: " + output+"\n\n");
     }
 
     @Test
@@ -411,4 +549,63 @@ public class TODOLangCompilerTest {
         System.err.println("Program output: " + output + "\n\n");
     }
 
+    @Test
+    public void globalVariableTest() throws Exception {
+        // Create test file directory if it doesn't exist
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+
+        Path testFile = testDir.resolve("globalVarTest.todo");
+        // Read source from file
+        String source = readSourceFromFile(testFile.toString());
+        String llvmIR = compile(source);
+        String output = runLLVM(llvmIR);
+        assertEquals("2.000000", output, "Program should print 2.000000");
+        System.err.println("Program output: " + output + "\n\n");
+    }
+
+    @Test
+    public void localVariableTest() throws Exception {
+        // Create test file directory if it doesn't exist
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+
+        Path testFile = testDir.resolve("localVarTest.todo");
+        // Read source from file
+        String source = readSourceFromFile(testFile.toString());
+        String llvmIR = compile(source);
+        String output = runLLVM(llvmIR);
+        assertEquals("3", output, "Program should print 3");
+        System.err.println("Program output: " + output + "\n\n");
+    }
+
+    @Test
+    public void multipleScopeTest() throws Exception {
+        // Create test file directory if it doesn't exist
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+
+        Path testFile = testDir.resolve("multipleScopeTest.todo");
+        // Read source from file
+        String source = readSourceFromFile(testFile.toString());
+        String llvmIR = compile(source);
+        String output = runLLVM(llvmIR);
+        assertEquals("10", output, "Program should print 10");
+        System.err.println("Program output: " + output + "\n\n");
+    }
+
+    @Test
+    public void functionScopeTest() throws Exception {
+        // Create test file directory if it doesn't exist
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+
+        Path testFile = testDir.resolve("functionScopeTest.todo");
+        // Read source from file
+        String source = readSourceFromFile(testFile.toString());
+        String llvmIR = compile(source);
+        String output = runLLVM(llvmIR);
+        assertEquals("5.140000", output, "Program should print 5.140000");
+        System.err.println("Program output: " + output + "\n\n");
+    }
 }

@@ -58,7 +58,7 @@ loop
     ;
 
 loopCondition
-    : primary
+    : expression
     ;
 
 // Print statement - outputs an expression value or variable

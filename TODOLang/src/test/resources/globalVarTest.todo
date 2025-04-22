@@ -1,0 +1,7 @@
+TODOdouble x = 5.0;
+
+TODOint main() {
+x = 2.0;
+TODOprint x;
+TODOreturn 0;
+}

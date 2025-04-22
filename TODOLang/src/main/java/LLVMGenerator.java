@@ -35,13 +35,18 @@ class LLVMGenerator{
          default -> throw new IllegalArgumentException("Unknown type: " + type);
       }
       // check if list of args is empty
-      if(args.isEmpty() && type == VarType.VOID){
+      if(args.isEmpty()){
          // it means that the function is void
-         main_text += "%"+reg+" = call "+writeType+" "+id+"()\n";
+         main_text += "call "+writeType+" "+id+"()\n";
       }
       else{
-         // it means that the function is not void
-         main_text += "%"+reg+" = call "+writeType+" "+id+"(";
+         // it means that the function has args
+         if (type == VarType.VOID){
+            main_text += "call "+writeType+" "+id+"(";
+         }else {
+            main_text += "%"+reg+" = call "+writeType+" "+id+"(";
+         }
+
          for(int i = 0; i < args.size(); i++){
             switch (args.get(i).type) {
                case INT -> writeType = "i32";
@@ -104,6 +109,10 @@ class LLVMGenerator{
 
    static void endFunc(){
       main_text += "}\n";
+   }
+
+   static void retVoid(){
+      main_text += "ret void\n";
    }
 
    static void condStartIf(String id){
@@ -176,7 +185,7 @@ class LLVMGenerator{
          default:
             break;
       }
-      main_text += "%"+reg+" = call i32 (i8*, ...) @printf(i8* getelementptr inbounds ([4 x i8], [4 x i8]* "+strp+", i32 0, i32 0), "+valType+" %"+(reg-1)+")\n";
+      main_text += "%"+reg+" = call i32 (i8*, ...) @printf(i8* getelementptr inbounds ([4 x i8], ptr "+strp+", i32 0, i32 0), "+valType+" %"+(reg-1)+")\n";
       reg++;
    }
 
@@ -191,6 +200,18 @@ class LLVMGenerator{
       main_text += "%"+reg+" = alloca "+llvmType+"\n";
       reg++;
    }
+
+   static void declareGlobalVariable(String id, VarType type, String value){
+      String llvmType;
+      switch (type){
+         case INT -> llvmType = "i32";
+         case DOUBLE -> llvmType = "double";
+         case BOOL -> llvmType = "i1";
+         default -> throw new IllegalArgumentException("Unknown type: " + type);
+      }
+      main_text += id+" = global "+llvmType+" "+value+"\n";
+   }
+
 
    static void assignVal(String id, String value, VarType type){
       String valType = "";
@@ -209,7 +230,7 @@ class LLVMGenerator{
          case DOUBLE -> valType = "double";
          case BOOL -> valType = "i1";
       }
-      main_text += "%"+reg+" = load "+valType+", "+valType+"* "+id+"\n";
+      main_text += "%"+reg+" = load "+valType+", ptr "+id+"\n";
       reg++;
    }
 
@@ -324,7 +345,7 @@ class LLVMGenerator{
             valType = "double";
             break;
       }
-      main_text += "%"+reg+" = call i32 (i8*, ...) @__isoc99_scanf(i8* getelementptr inbounds (["+size+" x i8], ["+size+" x i8]* "+str+", i32 0, i32 0), "+valType+"* "+id+")\n";
+      main_text += "%"+reg+" = call i32 (i8*, ...) @__isoc99_scanf(i8* getelementptr inbounds (["+size+" x i8], ptr "+str+", i32 0, i32 0), ptr "+id+")\n";
       reg++;
    }
 
@@ -366,7 +387,7 @@ class LLVMGenerator{
 
    // REFACTOR
    static void assign_null(String id) {
-      main_text += "store i1 0, i1* %" + id + "\n";
+      main_text += "store i1 0, ptr %" + id + "\n";
    }
 
    // negacja logiczna
@@ -421,15 +442,8 @@ class LLVMGenerator{
       text += "@strs = constant [3 x i8] c\"%d\\00\"\n";
       text += "@strsd = constant [4 x i8] c\"%lf\\00\"\n";
       text += header_text;
-      
-      // Only add main function wrapper if there's no @main function in the code
-      if (!main_text.contains("define i32 @main(")) {
-          text += "define i32 @main() nounwind{\n";
-          text += main_text;
-          text += "ret i32 0 }\n";
-      } else {
-          text += main_text;
-      }
+      text += main_text;
+
       
       return text;
    }

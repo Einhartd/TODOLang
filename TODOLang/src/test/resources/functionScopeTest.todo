@@ -1,0 +1,12 @@
+TODOdouble a = 3.14;
+
+TODOvoid test(TODOdouble x) {
+    a = a + x;
+}
+
+TODOint main() {
+    TODOdouble b = 2.0;
+    test(b);
+    TODOprint a;
+    TODOreturn 0;
+}
