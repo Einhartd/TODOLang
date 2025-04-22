@@ -19,6 +19,38 @@ statement
     | readStatement     // Input statement
     | conditional       // If statement
     | loop
+    | functionDeclaration
+    ;
+
+// Function declaration
+functionDeclaration
+    : (INTEGER_TYPE | DOUBLE_TYPE | BOOL_TYPE | VOID_TYPE) ID LPAREN parameterList? RPAREN functionBlock
+    ;
+
+parameterList
+    : parameter (',' parameter)*
+    ;
+
+parameter
+    : type ID
+    ;
+
+functionBlock
+    : '{' statement* returnStatement? '}'
+    ;
+
+returnStatement
+    : RETURN expression? ';'
+    ;
+
+// Function call
+functionCall
+    : ID LPAREN argumentList? RPAREN
+    ;
+
+// Argument list
+argumentList
+    : expression (',' expression)*
     ;
 
 loop
@@ -87,6 +119,7 @@ type
     : INTEGER_TYPE    // Integer type (TODOint)
     | DOUBLE_TYPE     // Floating-point type (TODOdouble)
     | BOOL_TYPE       // Boolean type (TODObool)
+    | VOID_TYPE       // Void type
     ;
 
 /*
@@ -97,16 +130,16 @@ type
 
 // Expression is the top-level expression rule
 expression
-    : equality ;
+    : comparison ;
 
-// Equality operators (==, !=) - precedence level 1
-equality
-    : comparison ( (EQUAL | NOT_EQUAL) comparison )?
-    ;
+//// Equality operators (==, !=) - precedence level 1
+//equality
+//    : comparison ( (EQUAL | NOT_EQUAL) comparison )?
+//    ;
 
 // Comparison operators (>, <, >=, <=) - precedence level 2
 comparison
-    : term ( (GREATER | LESS | GREATER_EQUAL | LESS_EQUAL) term )?
+    : term ( (GREATER | LESS | GREATER_EQUAL | LESS_EQUAL| EQUAL | NOT_EQUAL) term )?
     ;
 
 // Addition and subtraction (+, -) - precedence level 3
@@ -147,6 +180,7 @@ primary
     | FALSE             // Boolean literal 'false'
     | NULL              // Null literal
     | ID                // Variable reference
+    | functionCall      // Function call
     | LPAREN expression RPAREN  // Parenthesized expression
     ;
 
@@ -174,6 +208,12 @@ ELSE: 'TODOelse' ;
 
 // LOOP keyword
 LOOP: 'TODOloop' ;
+
+// RETURN keyword
+RETURN: 'TODOreturn' ;
+
+// VOID keyword
+VOID_TYPE: 'TODOvoid' ;
 
 // Symbols and operators
 LPAREN : '(' ;
