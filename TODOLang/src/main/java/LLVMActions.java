@@ -41,7 +41,9 @@ class functionValue{
 public class LLVMActions extends TODOLangBaseListener{
 
     //  Hashmap for variables (only global now) [holds name and type]
-    HashMap<String, Value> variables = new HashMap<>();
+    HashMap<String, Value> variables = new HashMap<>(); // REFACTOR
+
+
     //  Stack for values
     Stack<Value> stack = new Stack<>();
     //  Stack for types
@@ -63,13 +65,18 @@ public class LLVMActions extends TODOLangBaseListener{
 
     public VarType getFunctionType(String functionName) { return functions.get(functionName).type; }
 
+
+    public void addVariable(String name, Value value) {
+        variables.put(name, value);
+    }
+
     //  Helper method to check variable register
     public String getVarRegister(String varName) {
         return variables.get(varName).name;
-    }
+    }   //REFACTOR
 
     //  Helper method to get variable type
-    public VarType getVarType(String varName) {
+    public VarType getVarType(String varName) { // REFACTOR
         return variables.get(varName).type;
     }
 
@@ -84,7 +91,7 @@ public class LLVMActions extends TODOLangBaseListener{
 
     public boolean variableExists(String varName) {
         return variables.containsKey(varName);
-    }
+    }   //  REFACTOR
 
 
     // CODE TO HANDLE TYPE CHECKING OF TWO VALUES
@@ -202,7 +209,7 @@ public class LLVMActions extends TODOLangBaseListener{
         String varName = ctx.ID().getText();
         if (variableExists(varName)) {
             Value value = stack.pop();
-            VarType varType = variables.get(varName).type;
+            VarType varType = getVarType(varName);
 
             if (value.type == varType) {
                 LLVMGenerator.assignVal(getVarRegister(varName), value.name, varType);
@@ -232,11 +239,8 @@ public class LLVMActions extends TODOLangBaseListener{
             LLVMGenerator.declareVariable(type);
 
 
-            //  ADD VARIABLE TO HASHMAP
-            //variables.put(variableName, new Value(String.valueOf(LLVMGenerator.reg-1), type));
             String reg = String.valueOf(LLVMGenerator.reg-1);
-            variables.put(variableName, new Value(scopeType+reg, type));
-
+            addVariable(variableName, new Value(scopeType+reg, type));
 
             // Check if declaration also has assignment (expression)
             if(ctx.expression()!=null){
@@ -321,7 +325,7 @@ public class LLVMActions extends TODOLangBaseListener{
 
         // Check if value is a variable
         if (value.type == VarType.VARIABLE) {
-            VarType sourceType = variables.get(value.name).type;
+            VarType sourceType = getVarType(value.name);    //REFACTOR
 
             if (sourceType == VarType.DOUBLE && targetType == VarType.INT) {
                 // Load double variable and cast to int
@@ -350,7 +354,7 @@ public class LLVMActions extends TODOLangBaseListener{
         String variableName = ctx.ID().getText();
 
         if (variableExists(variableName)) {
-            VarType variableType = variables.get(variableName).type;
+            VarType variableType = getVarType(variableName);    //  REFACTOR
             LLVMGenerator.printfVal(getVarRegister(variableName), variableType);
         } else {
             error(ctx.getStart().getLine(), "Variable " + variableName + " is not declared");
@@ -362,7 +366,7 @@ public class LLVMActions extends TODOLangBaseListener{
         String variableName = ctx.ID().getText();
 
         if (variableExists(variableName)) {
-            VarType variableType = variables.get(variableName).type;
+            VarType variableType = getVarType(variableName);    //  REFACTOR
             LLVMGenerator.scanfVar(getVarRegister(variableName), variableType);
         } else {
             error(ctx.getStart().getLine(), "Variable " + variableName + " is not declared");
@@ -954,7 +958,7 @@ public class LLVMActions extends TODOLangBaseListener{
                 //  Alloc new var
                 LLVMGenerator.declareVariable(arg.type);
                 //  Add variable to variables list
-                variables.put(name, new Value("%"+(LLVMGenerator.reg-1), arg.type));
+                addVariable(name, new Value("%"+(LLVMGenerator.reg-1), arg.type)); //   REFACTOR
                 //  Store arg in new variable
                 LLVMGenerator.assignVal("%"+(LLVMGenerator.reg-1), arg.name, arg.type);
             }
