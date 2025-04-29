@@ -32,6 +32,8 @@ class LLVMGenerator{
          case DOUBLE -> writeType = "double";
          case BOOL -> writeType = "i1";
          case VOID -> writeType = "void";
+         case FLOAT32 -> writeType = "float";
+         case FLOAT64 -> writeType = "double";
          default -> throw new IllegalArgumentException("Unknown type: " + type);
       }
       // check if list of args is empty
@@ -52,6 +54,8 @@ class LLVMGenerator{
                case INT -> writeType = "i32";
                case DOUBLE -> writeType = "double";
                case BOOL -> writeType = "i1";
+               case FLOAT32 -> writeType = "float";
+               case FLOAT64 -> writeType = "double";
                default -> throw new IllegalArgumentException("Unknown type: " + args.get(i).type);
             }
             main_text += writeType+" "+args.get(i).name;
@@ -72,6 +76,8 @@ class LLVMGenerator{
          case DOUBLE -> definedType = "double";
          case BOOL -> definedType = "i1";
          case VOID -> definedType = "void";
+         case FLOAT32 -> writeType = "float";
+         case FLOAT64 -> writeType = "double";
          default -> throw new IllegalArgumentException("Unknown type: " + type);
       }
       main_text += "define "+definedType+" "+id;
@@ -85,6 +91,8 @@ class LLVMGenerator{
             case INT -> argType = "i32";
             case DOUBLE -> argType = "double";
             case BOOL -> argType = "i1";
+            case FLOAT32 -> writeType = "float";
+            case FLOAT64 -> writeType = "double";
             default -> throw new IllegalArgumentException("Unknown type: " + args.get(i).type);
          }
          main_text += argType+" "+args.get(i).name;
@@ -102,6 +110,8 @@ class LLVMGenerator{
          case DOUBLE -> retType = "double";
          case BOOL -> retType = "i1";
          case VOID -> retType = "void";
+         case FLOAT32 -> writeType = "float";
+         case FLOAT64 -> writeType = "double";
          default -> throw new IllegalArgumentException("Unknown type: " + type);
       }
       main_text += "ret "+retType+" "+id+"\n";
@@ -175,6 +185,14 @@ class LLVMGenerator{
             valType = "double";
             strp = "@strpd";
             break;
+         case FLOAT32 -> {
+            valType = "float";
+            operation = "fadd"; // lub fsub, fmul, fdiv odpowiednio
+         }
+         case FLOAT64 -> {
+            valType = "double";
+            operation = "fadd"; // analogicznie
+         }
          case BOOL:
             loadVariable(id, type);
             String register = "%"+(reg-1);
@@ -195,6 +213,8 @@ class LLVMGenerator{
          case INT -> llvmType = "i32";
          case DOUBLE -> llvmType = "double";
          case BOOL -> llvmType = "i1";
+         case FLOAT32 -> writeType = "float";
+         case FLOAT64 -> writeType = "double";
          default -> throw new IllegalArgumentException("Unknown type: " + type);
       }
       main_text += "%"+reg+" = alloca "+llvmType+"\n";
@@ -207,6 +227,8 @@ class LLVMGenerator{
          case INT -> llvmType = "i32";
          case DOUBLE -> llvmType = "double";
          case BOOL -> llvmType = "i1";
+         case FLOAT32 -> writeType = "float";
+         case FLOAT64 -> writeType = "double";
          default -> throw new IllegalArgumentException("Unknown type: " + type);
       }
       main_text += id+" = global "+llvmType+" "+value+"\n";
@@ -219,6 +241,8 @@ class LLVMGenerator{
          case INT -> valType = "i32";
          case DOUBLE -> valType = "double";
          case BOOL -> valType = "i1";
+         case FLOAT32 -> writeType = "float";
+         case FLOAT64 -> writeType = "double";
       }
       main_text += "store "+valType+" " + value + ", ptr " + id + "\n";
    }
@@ -229,6 +253,8 @@ class LLVMGenerator{
          case INT -> valType = "i32";
          case DOUBLE -> valType = "double";
          case BOOL -> valType = "i1";
+         case FLOAT32 -> writeType = "float";
+         case FLOAT64 -> writeType = "double";
       }
       main_text += "%"+reg+" = load "+valType+", ptr "+id+"\n";
       reg++;
@@ -245,6 +271,14 @@ class LLVMGenerator{
          case DOUBLE -> {
             valType = "double";
             operation = "fadd";
+         }
+         case FLOAT32 -> {
+            valType = "float";
+            operation = "fadd"; // lub fsub, fmul, fdiv odpowiednio
+         }
+         case FLOAT64 -> {
+            valType = "double";
+            operation = "fadd"; // analogicznie
          }
       }
       main_text += "%"+reg+" = "+operation+" "+valType+" "+val1+", "+val2+"\n";
@@ -263,6 +297,14 @@ class LLVMGenerator{
             valType = "double";
             operation = "fsub";
          }
+         case FLOAT32 -> {
+            valType = "float";
+            operation = "fadd"; // lub fsub, fmul, fdiv odpowiednio
+         }
+         case FLOAT64 -> {
+            valType = "double";
+            operation = "fadd"; // analogicznie
+         }
       }
       main_text += "%"+reg+" = "+operation+" "+valType+" "+val1+", "+val2+"\n";
       reg++;
@@ -280,6 +322,14 @@ class LLVMGenerator{
             valType = "double";
             operation = "fmul";
          }
+         case FLOAT32 -> {
+            valType = "float";
+            operation = "fadd"; // lub fsub, fmul, fdiv odpowiednio
+         }
+         case FLOAT64 -> {
+            valType = "double";
+            operation = "fadd"; // analogicznie
+         }
       }
       main_text += "%"+reg+" = "+operation+" "+valType+" "+val1+", "+val2+"\n";
       reg++;
@@ -296,6 +346,14 @@ class LLVMGenerator{
          case DOUBLE -> {
             valType = "double";
             operation = "fdiv";
+         }
+         case FLOAT32 -> {
+            valType = "float";
+            operation = "fadd"; // lub fsub, fmul, fdiv odpowiednio
+         }
+         case FLOAT64 -> {
+            valType = "double";
+            operation = "fadd"; // analogicznie
          }
       }
       main_text += "%"+reg+" = "+operation+" "+valType+" "+val1+", "+val2+"\n";
@@ -324,6 +382,19 @@ class LLVMGenerator{
       sitofp(register);
    }
 
+   static void fptosi(String val, VarType type) {
+      String floatType = type == VarType.FLOAT32 ? "float" : "double";
+      main_text += "%" + reg + " = fptosi " + floatType + " " + val + " to i32\n";
+      reg++;
+   }
+
+   static void sitofp(String val, VarType type) {
+      String floatType = type == VarType.FLOAT32 ? "float" : "double";
+      main_text += "%" + reg + " = sitofp i32 " + val + " to " + floatType + "\n";
+      reg++;
+   }
+
+
    //Dodanie funkcjonalności z naszej gramatyki, których wcześniej nie wyłapałem
    //badź jeszcze ich nie było
 
@@ -343,6 +414,11 @@ class LLVMGenerator{
             size = "4";
             str = "@strsd";
             valType = "double";
+            break;
+         case FLOAT32:
+            size = "4";
+            str = "@strpf"; // dodaj globalną zmienną
+            valType = "float";
             break;
       }
       main_text += "%"+reg+" = call i32 (i8*, ...) @__isoc99_scanf(i8* getelementptr inbounds (["+size+" x i8], ptr "+str+", i32 0, i32 0), ptr "+id+")\n";
@@ -378,6 +454,21 @@ class LLVMGenerator{
          default -> throw new IllegalArgumentException("Nieznany operator: " + op);
       };
       main_text += "%" + reg + " = fcmp " + llvmOp + " double " + val1 + ", " + val2 + "\n";
+      reg++;
+   }
+
+   static void cmpFloat(String op, String val1, String val2, VarType type) {
+      String llvmOp = switch (op) {
+         case "==" -> "oeq";
+         case "!=" -> "one";
+         case "<"  -> "olt";
+         case ">"  -> "ogt";
+         case "<=" -> "ole";
+         case ">=" -> "oge";
+         default -> throw new IllegalArgumentException("Nieznany operator: " + op);
+      };
+      String llvmType = (type == VarType.FLOAT32) ? "float" : "double";
+      main_text += "%" + reg + " = fcmp " + llvmOp + " " + llvmType + " " + val1 + ", " + val2 + "\n";
       reg++;
    }
 
@@ -441,6 +532,7 @@ class LLVMGenerator{
       text += "@strpd = constant [4 x i8] c\"%f\\0A\\00\"\n";
       text += "@strs = constant [3 x i8] c\"%d\\00\"\n";
       text += "@strsd = constant [4 x i8] c\"%lf\\00\"\n";
+      text += "@strpf = constant [4 x i8] c\"%f\\00\"\n";
       text += header_text;
       text += main_text;
 
