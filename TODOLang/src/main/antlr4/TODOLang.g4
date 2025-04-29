@@ -118,6 +118,8 @@ block
 type
     : INTEGER_TYPE    // Integer type (TODOint)
     | DOUBLE_TYPE     // Floating-point type (TODOdouble)
+    | FLOAT32_TYPE       // dodatek
+    | FLOAT64_TYPE       // dodatek
     | BOOL_TYPE       // Boolean type (TODObool)
     | VOID_TYPE       // Void type
     ;
@@ -196,6 +198,8 @@ MULTI_LINE_COMMENT: '/TODO' .*? 'TODO/' -> skip;      // Multi-line comment
 // Type keywords
 INTEGER_TYPE: 'TODOint' ;
 DOUBLE_TYPE: 'TODOdouble' ;
+FLOAT32_TYPE: 'TODOfloat32' ;
+FLOAT64_TYPE: 'TODOfloat64' ;
 BOOL_TYPE: 'TODObool' ;
 
 // I/O keywords
@@ -240,7 +244,7 @@ LESS_EQUAL: '<=' ;
 // Identifiers and literals
 ID : [a-zA-Z][a-zA-Z0-9]* ;          // Variable names (letters followed by letters/digits)
 NUMBER : [0-9]+ ;                     // Integer literals
-REAL_NUMBER : [0-9]+ '.' [0-9]+ ;     // Floating-point literals
+REAL_NUMBER: [0-9]+ '.' [0-9]+ [fFdD]? ;     // Floating-point literals
 
 // Whitespace - skipped by the parser
 WS: [ \t\r\n]+ -> skip ;
