@@ -20,29 +20,7 @@ statement
     | conditional       // If statement
     | loop
     | functionDeclaration
-    | structureDeclaration
-    | classDeclaration
     ;
-
-
-// Klasy i struktury
-structureDeclaration
-    : STRUCT ID '{' structMember* '}' ';'
-    ;
-
-structMember
-    : type ID ';'
-    ;
-
-classDeclaration
-    : CLASS ID '{' classMember* '}' ';'
-    ;
-
-classMember
-    : declaration                        // pole
-    | functionDeclaration                // metoda
-    ;
-
 
 // Function declaration
 functionDeclaration
@@ -206,7 +184,6 @@ primary
     | ID                // Variable reference
     | functionCall      // Function call
     | LPAREN expression RPAREN  // Parenthesized expression
-    | primary '.' ID    // Dostęp do pola/metody
     ;
 
 /*
@@ -217,10 +194,6 @@ primary
 // Comment rules - these are skipped by the parser
 SINGLE_LINE_COMMENT: '/todo' .*? '\r'? '\n' -> skip;  // Single-line comment
 MULTI_LINE_COMMENT: '/TODO' .*? 'TODO/' -> skip;      // Multi-line comment
-
-// Klasy i struktury
-STRUCT: 'TODOstruct';
-CLASS: 'TODOclass';
 
 // Type keywords
 INTEGER_TYPE: 'TODOint' ;

@@ -22,10 +22,6 @@ class LLVMGenerator{
    static int br = 0;
    static Stack<Breaker> breakers = new Stack<>();
 
-   // mapa przechowywania typów struktur
-   private final Map<String, LLVMTypeRef> structTypes = new HashMap<>();
-   private final Map<String, List<String>> structFieldNames = new HashMap<>();
-
    // Function declaration
 
    //Function call
@@ -527,83 +523,6 @@ class LLVMGenerator{
       main_text = "";
       reg = 1;
    }
-
-   @Override
-   public LLVMValue visitStructureDeclaration(TODOLangParser.StructureDeclarationContext ctx) {
-      String structName = ctx.ID().getText();
-      List<LLVMTypeRef> memberTypes = new ArrayList<>();
-      List<String> fieldNames = new ArrayList<>();
-
-      for (TODOLangParser.StructMemberContext memberCtx : ctx.structMember()) {
-         String typeStr = memberCtx.type().getText();
-         LLVMTypeRef memberType = getLLVMType(typeStr);
-         memberTypes.add(memberType);
-         fieldNames.add(memberCtx.ID().getText());
-      }
-
-      LLVMTypeRef structType = LLVMStructCreateNamed(LLVMGetGlobalContext(), structName);
-      LLVMStructSetBody(structType, memberTypes.toArray(new LLVMTypeRef[0]), false);
-
-      structTypes.put(structName, structType);
-      structFieldNames.put(structName, fieldNames);
-
-      return null;
-   }
-
-   private LLVMTypeRef getLLVMType(String typeName) {
-      return switch (typeName) {
-         case "TODOint" -> LLVMInt32Type();
-         case "TODOdoube", "TODOfloat64" -> LLVMDoubleType();
-         case "TODOfloat32" -> LLVMFloatType();
-         case "TODObool" -> LLVMInt1Type();
-         default -> structTypes.get(typeName); // zakładamy, że to struktura
-      };
-   }
-
-   private int getFieldIndex(String structName, String fieldName) {
-      List<String> fields = structFieldNames.get(structName);
-      if (fields == null) throw new RuntimeException("Struktura nieznana: " + structName);
-      int index = fields.indexOf(fieldName);
-      if (index == -1) throw new RuntimeException("Brak pola " + fieldName + " w strukturze " + structName);
-      return index;
-   }
-
-   @Override
-   public LLVMValue visitDeclaration(TODOLangParser.DeclarationContext ctx) {
-      String varName = ctx.ID().getText();
-      String typeStr = ctx.type().getText();
-      LLVMTypeRef llvmType = getLLVMType(typeStr);
-      LLVMValueRef alloca = LLVMBuildAlloca(builder, llvmType, varName);
-      namedValues.put(varName, alloca);
-
-      if (ctx.expression() != null) {
-         LLVMValueRef initVal = visit(ctx.expression());
-         LLVMBuildStore(builder, initVal, alloca);
-      }
-      return alloca;
-   }
-
-   @Override
-   public LLVMValue visitPrimary(TODOLangParser.PrimaryContext ctx) {
-      if (ctx.primary() != null && ctx.ID() != null) {
-         LLVMValueRef base = visit(ctx.primary());
-         String fieldName = ctx.ID().getText();
-
-         LLVMTypeRef structType = LLVMTypeOf(base);
-         if (LLVMGetTypeKind(structType) == LLVMTypeKind.LLVMPointerTypeKind()) {
-            structType = LLVMGetElementType(structType);
-         }
-
-         String structName = LLVMGetStructName(structType).getString();
-         int index = getFieldIndex(structName, fieldName);
-
-         LLVMValueRef fieldPtr = LLVMBuildStructGEP(builder, base, index, fieldName + "_ptr");
-         return LLVMBuildLoad(builder, fieldPtr, fieldName);
-      }
-
-      return super.visitPrimary(ctx);
-   }
-
 
    static String generate(){
       String text = "";
