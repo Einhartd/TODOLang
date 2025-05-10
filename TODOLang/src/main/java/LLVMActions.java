@@ -232,12 +232,6 @@ public class LLVMActions extends TODOLangBaseListener{
             typeStack.push(VarType.FLOAT32);
         } else if (ctx.FLOAT64_TYPE() != null){
             typeStack.push(VarType.FLOAT64);
-        } else if (sourceType == VarType.INT && (targetType == VarType.FLOAT32 || targetType == VarType.FLOAT64)) {
-            LLVMGenerator.sitofp(loadValue(value), targetType);
-            stack.push(new Value("%" + (LLVMGenerator.reg - 1), targetType));
-        } else if ((sourceType == VarType.FLOAT32 || sourceType == VarType.FLOAT64) && targetType == VarType.INT) {
-            LLVMGenerator.fptosi(loadValue(value), sourceType);
-            stack.push(new Value("%" + (LLVMGenerator.reg - 1), VarType.INT));
         } else {
             error(ctx.getStart().getLine(), "incorrect type");
         }
@@ -565,7 +559,8 @@ public class LLVMActions extends TODOLangBaseListener{
         switch(checkTypes(v1, v2)){
             case INT -> generateAddCode(v1, v2, VarType.INT);
             case DOUBLE -> generateAddCode(v1, v2, VarType.DOUBLE);
-            case FLOAT32, FLOAT64 -> generateAddCode(v1, v2, resultType);
+            case FLOAT32 -> generateAddCode(v1, v2, VarType.FLOAT32);
+            case FLOAT64 -> generateAddCode(v1, v2, VarType.FLOAT64);
             default -> error(ctx.getStart().getLine(), "Invalid types for addition");
         }
     }
@@ -582,7 +577,7 @@ public class LLVMActions extends TODOLangBaseListener{
         switch(checkTypes(v1, v2)){
             case INT -> generateSubCode(v1, v2, VarType.INT);
             case DOUBLE -> generateSubCode(v1, v2, VarType.DOUBLE);
-            case FLOAT32, FLOAT64 -> generateAddCode(v1, v2, resultType);
+            case FLOAT32, FLOAT64 -> generateAddCode(v1, v2, VarType.FLOAT32);
             default -> error(ctx.getStart().getLine(), "Invalid types for subtraction");
         }
     }
@@ -641,10 +636,10 @@ public class LLVMActions extends TODOLangBaseListener{
             generateMultiplicationCode(v1, v2, VarType.DOUBLE);
             break;
         case FLOAT32:
-            generateAddCode(v1, v2, resultType);
+            generateAddCode(v1, v2, VarType.FLOAT32);
             break;
         case FLOAT64:
-            generateAddCode(v1, v2, resultType);
+            generateAddCode(v1, v2, VarType.FLOAT64);
         default:
             error(ctx.getStart().getLine(), "Invalid types for multiplication");
             break;
@@ -660,10 +655,10 @@ public class LLVMActions extends TODOLangBaseListener{
             generateDivisionCode(v1, v2, VarType.DOUBLE);
             break;
         case FLOAT32:
-            generateAddCode(v1, v2, resultType);
+            generateAddCode(v1, v2, VarType.FLOAT32);
             break;
         case FLOAT64:
-            generateAddCode(v1, v2, resultType);
+            generateAddCode(v1, v2, VarType.FLOAT64);
         default:
             error(ctx.getStart().getLine(), "Invalid types for division");
             break;

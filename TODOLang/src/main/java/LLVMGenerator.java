@@ -1,6 +1,4 @@
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Stack;
 
 // class for breaker used in conditionals and loops
@@ -78,8 +76,8 @@ class LLVMGenerator{
          case DOUBLE -> definedType = "double";
          case BOOL -> definedType = "i1";
          case VOID -> definedType = "void";
-         case FLOAT32 -> writeType = "float";
-         case FLOAT64 -> writeType = "double";
+         case FLOAT32 -> definedType = "float";
+         case FLOAT64 -> definedType = "double";
          default -> throw new IllegalArgumentException("Unknown type: " + type);
       }
       main_text += "define "+definedType+" "+id;
@@ -93,8 +91,8 @@ class LLVMGenerator{
             case INT -> argType = "i32";
             case DOUBLE -> argType = "double";
             case BOOL -> argType = "i1";
-            case FLOAT32 -> writeType = "float";
-            case FLOAT64 -> writeType = "double";
+            case FLOAT32 -> argType = "float";
+            case FLOAT64 -> argType = "double";
             default -> throw new IllegalArgumentException("Unknown type: " + args.get(i).type);
          }
          main_text += argType+" "+args.get(i).name;
@@ -112,8 +110,8 @@ class LLVMGenerator{
          case DOUBLE -> retType = "double";
          case BOOL -> retType = "i1";
          case VOID -> retType = "void";
-         case FLOAT32 -> writeType = "float";
-         case FLOAT64 -> writeType = "double";
+         case FLOAT32 -> retType = "float";
+         case FLOAT64 -> retType = "double";
          default -> throw new IllegalArgumentException("Unknown type: " + type);
       }
       main_text += "ret "+retType+" "+id+"\n";
@@ -188,12 +186,14 @@ class LLVMGenerator{
             strp = "@strpd";
             break;
          case FLOAT32 -> {
+            loadVariable(id, type);
             valType = "float";
-            operation = "fadd"; // lub fsub, fmul, fdiv odpowiednio
+            strp = "@strpd";
          }
          case FLOAT64 -> {
+            loadVariable(id, type);
             valType = "double";
-            operation = "fadd"; // analogicznie
+            strp = "@strpd";
          }
          case BOOL:
             loadVariable(id, type);
@@ -215,8 +215,8 @@ class LLVMGenerator{
          case INT -> llvmType = "i32";
          case DOUBLE -> llvmType = "double";
          case BOOL -> llvmType = "i1";
-         case FLOAT32 -> writeType = "float";
-         case FLOAT64 -> writeType = "double";
+         case FLOAT32 -> llvmType = "float";
+         case FLOAT64 -> llvmType = "double";
          default -> throw new IllegalArgumentException("Unknown type: " + type);
       }
       main_text += "%"+reg+" = alloca "+llvmType+"\n";
@@ -229,8 +229,8 @@ class LLVMGenerator{
          case INT -> llvmType = "i32";
          case DOUBLE -> llvmType = "double";
          case BOOL -> llvmType = "i1";
-         case FLOAT32 -> writeType = "float";
-         case FLOAT64 -> writeType = "double";
+         case FLOAT32 -> llvmType = "float";
+         case FLOAT64 -> llvmType = "double";
          default -> throw new IllegalArgumentException("Unknown type: " + type);
       }
       main_text += id+" = global "+llvmType+" "+value+"\n";
@@ -243,8 +243,8 @@ class LLVMGenerator{
          case INT -> valType = "i32";
          case DOUBLE -> valType = "double";
          case BOOL -> valType = "i1";
-         case FLOAT32 -> writeType = "float";
-         case FLOAT64 -> writeType = "double";
+         case FLOAT32 -> valType = "float";
+         case FLOAT64 -> valType = "double";
       }
       main_text += "store "+valType+" " + value + ", ptr " + id + "\n";
    }
@@ -255,8 +255,8 @@ class LLVMGenerator{
          case INT -> valType = "i32";
          case DOUBLE -> valType = "double";
          case BOOL -> valType = "i1";
-         case FLOAT32 -> writeType = "float";
-         case FLOAT64 -> writeType = "double";
+         case FLOAT32 -> valType = "float";
+         case FLOAT64 -> valType = "double";
       }
       main_text += "%"+reg+" = load "+valType+", ptr "+id+"\n";
       reg++;
@@ -459,7 +459,7 @@ class LLVMGenerator{
       reg++;
    }
 
-   static void cmpFloat(String op, String val1, String val2, VarType type) {
+   static void cmpFloat(String op, String val1, String val2) {
       String llvmOp = switch (op) {
          case "==" -> "oeq";
          case "!=" -> "one";
@@ -469,8 +469,7 @@ class LLVMGenerator{
          case ">=" -> "oge";
          default -> throw new IllegalArgumentException("Nieznany operator: " + op);
       };
-      String llvmType = (type == VarType.FLOAT32) ? "float" : "double";
-      main_text += "%" + reg + " = fcmp " + llvmOp + " " + llvmType + " " + val1 + ", " + val2 + "\n";
+      main_text += "%" + reg + " = fcmp " + llvmOp + " " + " float32 " + " " + val1 + ", " + val2 + "\n";
       reg++;
    }
 
