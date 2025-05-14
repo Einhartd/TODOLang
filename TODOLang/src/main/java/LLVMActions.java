@@ -1,3 +1,5 @@
+import org.antlr.v4.runtime.tree.ParseTreeListener;
+
 import java.util.HashMap;
 import java.util.List;
 import java.util.Stack;
@@ -41,10 +43,8 @@ class functionValue{
     }
 }
 
-public class LLVMActions extends TODOLangBaseListener{
+public class LLVMActions extends TODOLangBaseListener implements ParseTreeListener {
 
-    //  Hashmap for variables (only global now) [holds name and type]
-    //HashMap<String, Value> variables = new HashMap<>(); // used as filler to list of scopes
     //  Handles scopes
     List<HashMap<String, Value>> scope = new ArrayList<>();
 
@@ -333,6 +333,8 @@ public class LLVMActions extends TODOLangBaseListener{
                         addVariable(variableName, new Value("@"+variableName, type));
                         //  declare global variable
                         LLVMGenerator.declareGlobalVariable("@"+variableName, type, value.name);
+                    }else {
+                        error(ctx.getStart().getLine(), "not the same type");
                     }
                 }else{
                     //  Put variable in scope

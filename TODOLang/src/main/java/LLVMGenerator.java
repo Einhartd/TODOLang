@@ -531,7 +531,7 @@ class LLVMGenerator{
       text += "@strpd = constant [4 x i8] c\"%f\\0A\\00\"\n";
       text += "@strs = constant [3 x i8] c\"%d\\00\"\n";
       text += "@strsd = constant [4 x i8] c\"%lf\\00\"\n";
-      text += "@strpf = constant [4 x i8] c\"%f\\00\"\n";
+      text += "@strpf = constant [4 x i8] c\"%f\\0A\\00\"\n";
       text += header_text;
       text += main_text;
 
