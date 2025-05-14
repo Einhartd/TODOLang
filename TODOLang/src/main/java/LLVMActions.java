@@ -225,7 +225,8 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
         } else if (ctx.BOOL_TYPE() != null){
             typeStack.push(VarType.BOOL);
         } else if (ctx.DOUBLE_TYPE() != null){
-            typeStack.push(VarType.DOUBLE);
+            //typeStack.push(VarType.DOUBLE);
+            typeStack.push(VarType.FLOAT64);
         } else if (ctx.VOID_TYPE() != null){
             typeStack.push(VarType.VOID);
         } else if (ctx.FLOAT32_TYPE() != null){
