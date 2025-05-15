@@ -119,7 +119,6 @@ type
     : INTEGER_TYPE    // Integer type (TODOint)
     | DOUBLE_TYPE     // Floating-point type (TODOdouble)
     | FLOAT32_TYPE       // dodatek
-    | FLOAT64_TYPE       // dodatek
     | BOOL_TYPE       // Boolean type (TODObool)
     | VOID_TYPE       // Void type
     ;
@@ -197,9 +196,8 @@ MULTI_LINE_COMMENT: '/TODO' .*? 'TODO/' -> skip;      // Multi-line comment
 
 // Type keywords
 INTEGER_TYPE: 'TODOint' ;
-DOUBLE_TYPE: 'TODOdouble' ;
+DOUBLE_TYPE: 'TODOdouble' | 'TODOfloat64' ;
 FLOAT32_TYPE: 'TODOfloat32' ;
-FLOAT64_TYPE: 'TODOfloat64' ;
 BOOL_TYPE: 'TODObool' ;
 
 // I/O keywords

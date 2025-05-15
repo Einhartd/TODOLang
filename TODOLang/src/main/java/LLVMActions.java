@@ -10,7 +10,6 @@ enum VarType{
     INT,
     DOUBLE,
     FLOAT32,
-    FLOAT64,
     BOOL,
     UNKNOWN,
     SYMBOL,
@@ -225,15 +224,12 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
         } else if (ctx.BOOL_TYPE() != null){
             typeStack.push(VarType.BOOL);
         } else if (ctx.DOUBLE_TYPE() != null){
-            //typeStack.push(VarType.DOUBLE);
-            typeStack.push(VarType.FLOAT64);
+            typeStack.push(VarType.DOUBLE);
         } else if (ctx.VOID_TYPE() != null){
             typeStack.push(VarType.VOID);
         } else if (ctx.FLOAT32_TYPE() != null){
             typeStack.push(VarType.FLOAT32);
-        } else if (ctx.FLOAT64_TYPE() != null){
-            typeStack.push(VarType.FLOAT64);
-        } else {
+        }else {
             error(ctx.getStart().getLine(), "incorrect type");
         }
     }
@@ -254,7 +250,7 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
                 if (text.endsWith("f") || text.endsWith("F")) {
                     value = new Value(text.replace("f", "").replace("F", ""), VarType.FLOAT32);
                 } else {
-                    value = new Value(text, VarType.FLOAT64);
+                    value = new Value(text, VarType.DOUBLE);
                 }
             }
             // If primary is a boolean value
@@ -455,22 +451,22 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
         if (value.type == VarType.VARIABLE) {
             VarType sourceType = getVarType(value.name);    //REFACTOR
 
-            if (sourceType == VarType.FLOAT64 && targetType == VarType.INT) {
+            if (sourceType == VarType.DOUBLE && targetType == VarType.INT) {   //  CHANGE ALL F64 TO DOUBLE
                 // Load double variable and cast to int
                 LLVMGenerator.fptosi(loadValue(value));
                 stack.push(new Value("%" + (LLVMGenerator.reg - 1), VarType.INT));
-            } else if (sourceType == VarType.INT && targetType == VarType.FLOAT64) {
+            } else if (sourceType == VarType.INT && targetType == VarType.DOUBLE) {
                 // Load int variable and cast to double
                 LLVMGenerator.sitofp(loadValue(value));
-                stack.push(new Value("%" + (LLVMGenerator.reg - 1), VarType.FLOAT64));
+                stack.push(new Value("%" + (LLVMGenerator.reg - 1), VarType.DOUBLE));
             } else if (sourceType == VarType.BOOL && targetType == VarType.INT) {
                 // Load bool variable and cast to int
                 LLVMGenerator.zext_bool_to_int(loadValue(value));
                 stack.push(new Value("%" + (LLVMGenerator.reg - 1), VarType.INT));
-            } else if (sourceType == VarType.BOOL && targetType == VarType.FLOAT64) {
+            } else if (sourceType == VarType.BOOL && targetType == VarType.DOUBLE) {
                 // Load bool variable and cast to double
                 LLVMGenerator.zext_bool_to_double(loadValue(value));
-                stack.push(new Value("%" + (LLVMGenerator.reg - 1), VarType.FLOAT64));
+                stack.push(new Value("%" + (LLVMGenerator.reg - 1), VarType.DOUBLE));
             }
         } else {
             error(ctx.getStart().getLine(), "Cannot cast this value");
@@ -563,7 +559,6 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
             case INT -> generateAddCode(v1, v2, VarType.INT);
             case DOUBLE -> generateAddCode(v1, v2, VarType.DOUBLE);
             case FLOAT32 -> generateAddCode(v1, v2, VarType.FLOAT32);
-            case FLOAT64 -> generateAddCode(v1, v2, VarType.FLOAT64);
             default -> error(ctx.getStart().getLine(), "Invalid types for addition");
         }
     }
@@ -580,7 +575,7 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
         switch(checkTypes(v1, v2)){
             case INT -> generateSubCode(v1, v2, VarType.INT);
             case DOUBLE -> generateSubCode(v1, v2, VarType.DOUBLE);
-            case FLOAT32, FLOAT64 -> generateAddCode(v1, v2, VarType.FLOAT32);
+            case FLOAT32 -> generateAddCode(v1, v2, VarType.FLOAT32);
             default -> error(ctx.getStart().getLine(), "Invalid types for subtraction");
         }
     }
@@ -641,8 +636,6 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
         case FLOAT32:
             generateAddCode(v1, v2, VarType.FLOAT32);
             break;
-        case FLOAT64:
-            generateAddCode(v1, v2, VarType.FLOAT64);
         default:
             error(ctx.getStart().getLine(), "Invalid types for multiplication");
             break;
@@ -660,8 +653,6 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
         case FLOAT32:
             generateAddCode(v1, v2, VarType.FLOAT32);
             break;
-        case FLOAT64:
-            generateAddCode(v1, v2, VarType.FLOAT64);
         default:
             error(ctx.getStart().getLine(), "Invalid types for division");
             break;
@@ -736,8 +727,6 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
             case FLOAT32:
                 generateComparisonCode(v1, v2, operator, "float");
                 break;
-            case FLOAT64:
-                generateComparisonCode(v1, v2, operator, "double");
             default:
                 error(ctx.getStart().getLine(), "Invalid types for comparison");
                 break;
