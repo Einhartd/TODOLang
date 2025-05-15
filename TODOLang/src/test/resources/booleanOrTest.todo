@@ -1,0 +1,6 @@
+TODOint main() {
+	TODObool x = true;
+	TODObool y = x TODOand false TODOor !true;
+	TODOprint y;
+	TODOreturn 0;
+}

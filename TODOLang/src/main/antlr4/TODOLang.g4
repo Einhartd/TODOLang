@@ -130,13 +130,22 @@ type
  */
 
 // Expression is the top-level expression rule
-expression
-    : comparison ;
+//expression
+//    : comparison ;
 
-//// Equality operators (==, !=) - precedence level 1
-//equality
-//    : comparison ( (EQUAL | NOT_EQUAL) comparison )?
-//    ;
+// Expression is the top-level expression rule
+expression
+    : booleanExpr
+    ;
+
+// Boolean operations (AND, OR, XOR) - all at the same precedence level
+booleanExpr
+    : comparison (andorxor comparison)*
+    ;
+
+andorxor
+    : (AND | OR | XOR)
+    ;
 
 // Comparison operators (>, <, >=, <=) - precedence level 2
 comparison
@@ -216,6 +225,11 @@ RETURN: 'TODOreturn' ;
 
 // VOID keyword
 VOID_TYPE: 'TODOvoid' ;
+
+// Boolean operators
+AND: 'TODOand' | '&&' ;
+OR: 'TODOor' | '||' ;
+XOR: 'TODOxor' | '^' ;
 
 // Symbols and operators
 LPAREN : '(' ;

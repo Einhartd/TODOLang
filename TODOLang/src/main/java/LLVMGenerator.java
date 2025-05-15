@@ -355,18 +355,6 @@ class LLVMGenerator{
       sitofp(register);
    }
 
-   static void fptosi(String val, VarType type) {
-      String floatType = type == VarType.FLOAT32 ? "float" : "double";
-      main_text += "%" + reg + " = fptosi " + floatType + " " + val + " to i32\n";
-      reg++;
-   }
-
-   static void sitofp(String val, VarType type) {
-      String floatType = type == VarType.FLOAT32 ? "float" : "double";
-      main_text += "%" + reg + " = sitofp i32 " + val + " to " + floatType + "\n";
-      reg++;
-   }
-
 
    //Dodanie funkcjonalności z naszej gramatyki, których wcześniej nie wyłapałem
    //badź jeszcze ich nie było
@@ -462,8 +450,18 @@ class LLVMGenerator{
 
    // obsługa wyrażeń logicznych
 
-   // And
+   static void booleanOperations(String op, String val1, String val2) {
+      String llvmOp = switch (op) {
+         case "&&" -> "and";
+         case "||" -> "or";
+         case "^" -> "xor";
+         default -> throw new IllegalArgumentException("Nieznany operator: " + op);
+      };
+      main_text += "%" + reg + " = " + llvmOp + " i1 " + val1 + ", " + val2 + "\n";
+      reg++;
+   }
 
+   // And
    static void and_bool(String val1, String val2) {
       main_text += "%" + reg + " = and i1 " + val1 + ", " + val2 + "\n";
       reg++;

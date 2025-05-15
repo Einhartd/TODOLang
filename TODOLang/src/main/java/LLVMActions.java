@@ -428,7 +428,7 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
 
     private void handleLogicalNot(Value value) {
         if (value.type == VarType.BOOL) {
-            value.name = value.name.equals("true") ? "false" : "true";
+            value.name = value.name.equals("1") ? "false" : "true";
             stack.push(value);
         } else if (value.type == VarType.VARIABLE && getVarType(value.name) == VarType.BOOL) {
             String variableName = value.name;
@@ -1020,8 +1020,6 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
             //  Push func type to typestack
             typeStack.push(funcType);
         }
-
-
     }
 
     @Override
@@ -1153,6 +1151,62 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
         if (!scope.isEmpty()) {
             scope.remove(scope.size() - 1);
         }
+    }
+
+    //  BOOLEAN OPERATIONS
+
+    @Override
+    public void exitAndorxor(TODOLangParser.AndorxorContext ctx) {
+        // Check for symbol in ctx
+        if(ctx.AND() != null){
+            // Push symbol to stack
+            stack.push(new Value("AND", VarType.SYMBOL));
+        }else if(ctx.OR() != null){
+            stack.push(new Value("OR", VarType.SYMBOL));
+        }else if (ctx.XOR() != null){
+            stack.push(new Value("XOR", VarType.SYMBOL));
+        } else{
+            error(ctx.getStart().getLine(), "Invalid symbol");
+        }
+    }
+
+    @Override
+    public void exitBooleanExpr(TODOLangParser.BooleanExprContext ctx) {
+        int children = ctx.getChildCount();
+        if (children > 1) {
+            Stack<Value> tmpStack = new Stack<>();
+            for (int i = 0; i < children; i++) {
+                tmpStack.push(stack.pop());
+            }
+            stack.push(tmpStack.pop());
+            while (!tmpStack.isEmpty()) {
+                Value op = tmpStack.pop();
+                Value v1 = stack.pop();
+                Value v2 = tmpStack.pop();
+                if (op.type == VarType.SYMBOL) {
+                    switch (op.name) {
+                        case "AND":
+                            generateBooleanCode(v1, v2, "&&");
+                            break;
+                        case "OR":
+                            generateBooleanCode(v1, v2, "||");
+                            break;
+                        case "XOR":
+                            generateBooleanCode(v1, v2, "^");
+                            break;
+                        default:
+                            error(ctx.getStart().getLine(), "Unknown operator");
+                            break;
+                    }
+                }
+            }
+        }
+    }
+    private void generateBooleanCode(Value v1, Value v2, String op) {
+        String reg1 = loadValue(v1);
+        String reg2 = loadValue(v2);
+        LLVMGenerator.booleanOperations(op, reg1, reg2);
+        stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.BOOL));
     }
 
 

@@ -608,4 +608,49 @@ public class TODOLangCompilerTest {
         assertEquals("5.140000", output, "Program should print 5.140000");
         System.err.println("Program output: " + output + "\n\n");
     }
+
+    @Test
+    public void booleanAndTest() throws Exception {
+        // Create test file directory if it doesn't exist
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+
+        Path testFile = testDir.resolve("booleanAndTest.todo");
+        // Read source from file
+        String source = readSourceFromFile(testFile.toString());
+        String llvmIR = compile(source);
+        String output = runLLVM(llvmIR);
+        assertEquals("0", output, "Program should print 0");
+        System.err.println("Program output: " + output + "\n\n");
+    }
+
+    @Test
+    public void booleanOrTest() throws Exception {
+        // Create test file directory if it doesn't exist
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+
+        Path testFile = testDir.resolve("booleanOrTest.todo");
+        // Read source from file
+        String source = readSourceFromFile(testFile.toString());
+        String llvmIR = compile(source);
+        String output = runLLVM(llvmIR);
+        assertEquals("0", output, "Program should print 0");
+        System.err.println("Program output: " + output + "\n\n");
+    }
+
+    @Test
+    public void booleanXorTest() throws Exception {
+        // Create test file directory if it doesn't exist
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+
+        Path testFile = testDir.resolve("booleanXorTest.todo");
+        // Read source from file
+        String source = readSourceFromFile(testFile.toString());
+        String llvmIR = compile(source);
+        String output = runLLVM(llvmIR);
+        assertEquals("0", output, "Program should print 0");
+        System.err.println("Program output: " + output + "\n\n");
+    }
 }
