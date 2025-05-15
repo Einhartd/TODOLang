@@ -189,10 +189,12 @@ class LLVMGenerator{
             loadVariable(id, type);
             valType = "float";
             strp = "@strpd";
-      case FLOAT64:
+            break;
+         case FLOAT64:
             loadVariable(id, type);
             valType = "double";
             strp = "@strpd";
+            break;
          case BOOL:
             loadVariable(id, type);
             String register = "%"+(reg-1);

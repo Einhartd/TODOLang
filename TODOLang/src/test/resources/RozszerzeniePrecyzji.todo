@@ -18,3 +18,23 @@ TODOprint sumF;
 TODOprint sumD;
 TODOprint i;
 TODOprint isGreater;
+
+TODOint main() {
+
+TODOfloat32 a = 3.14f;
+TODOfloat64 b = 2.718;
+TODOdouble c = 1.618;
+
+TODOfloat32 sumF = a + 1.0f;
+TODOfloat64 sumD = b + c;
+
+TODOint i = (TODOint) a;
+
+TODObool isGreater = b > c;
+
+TODOprint sumF;
+TODOprint sumD;
+TODOprint i;
+TODOprint isGreater;
+
+}

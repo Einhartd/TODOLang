@@ -455,22 +455,22 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
         if (value.type == VarType.VARIABLE) {
             VarType sourceType = getVarType(value.name);    //REFACTOR
 
-            if (sourceType == VarType.DOUBLE && targetType == VarType.INT) {
+            if (sourceType == VarType.FLOAT64 && targetType == VarType.INT) {
                 // Load double variable and cast to int
                 LLVMGenerator.fptosi(loadValue(value));
                 stack.push(new Value("%" + (LLVMGenerator.reg - 1), VarType.INT));
-            } else if (sourceType == VarType.INT && targetType == VarType.DOUBLE) {
+            } else if (sourceType == VarType.INT && targetType == VarType.FLOAT64) {
                 // Load int variable and cast to double
                 LLVMGenerator.sitofp(loadValue(value));
-                stack.push(new Value("%" + (LLVMGenerator.reg - 1), VarType.DOUBLE));
+                stack.push(new Value("%" + (LLVMGenerator.reg - 1), VarType.FLOAT64));
             } else if (sourceType == VarType.BOOL && targetType == VarType.INT) {
                 // Load bool variable and cast to int
                 LLVMGenerator.zext_bool_to_int(loadValue(value));
                 stack.push(new Value("%" + (LLVMGenerator.reg - 1), VarType.INT));
-            } else if (sourceType == VarType.BOOL && targetType == VarType.DOUBLE) {
+            } else if (sourceType == VarType.BOOL && targetType == VarType.FLOAT64) {
                 // Load bool variable and cast to double
                 LLVMGenerator.zext_bool_to_double(loadValue(value));
-                stack.push(new Value("%" + (LLVMGenerator.reg - 1), VarType.DOUBLE));
+                stack.push(new Value("%" + (LLVMGenerator.reg - 1), VarType.FLOAT64));
             }
         } else {
             error(ctx.getStart().getLine(), "Cannot cast this value");
