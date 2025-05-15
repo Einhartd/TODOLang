@@ -653,4 +653,22 @@ public class TODOLangCompilerTest {
         assertEquals("0", output, "Program should print 0");
         System.err.println("Program output: " + output + "\n\n");
     }
+
+    @Test
+    public void RozszerzeniePrecyzji() throws Exception {
+        // Create test file directory if it doesn't exist
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+
+        Path testFile = testDir.resolve("RozszerzeniePrecyzji.todo");
+        // Read source from file
+        String source = readSourceFromFile(testFile.toString());
+        String llvmIR = compile(source);
+        String output = runLLVM(llvmIR);
+        String[] expected = {"4.140000", "4.336000"};
+        String[] actual = output.split("\\R"); // \R = any line separator
+        assertArrayEquals(expected, actual, "Program should print correct values line by line");
+        System.err.println("Program output: " + output + "\n\n");
+    }
+
 }

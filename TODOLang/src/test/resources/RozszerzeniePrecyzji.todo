@@ -1,40 +1,13 @@
-// Deklaracja zmiennych
-TODOfloat32 a = 3.14f;
-TODOfloat64 b = 2.718;
-TODOdouble c = 1.618;
-
-// Operacje arytmetyczne
-TODOfloat32 sumF = a + 1.0f;
-TODOfloat64 sumD = b + c;
-
-// Rzutowanie float → int
-TODOint i = (TODOint) a;
-
-// Porównanie
-TODObool isGreater = b > c;
-
-// Wypisanie wyników
-TODOprint sumF;
-TODOprint sumD;
-TODOprint i;
-TODOprint isGreater;
-
 TODOint main() {
 
 TODOfloat32 a = 3.14f;
-TODOfloat64 b = 2.718;
+TODOdouble b = 2.718;
 TODOdouble c = 1.618;
 
 TODOfloat32 sumF = a + 1.0f;
-TODOfloat64 sumD = b + c;
-
-TODOint i = (TODOint) a;
-
-TODObool isGreater = b > c;
+TODOdouble sumD = b + c;
 
 TODOprint sumF;
 TODOprint sumD;
-TODOprint i;
-TODOprint isGreater;
 
 }
