@@ -23,10 +23,20 @@ class Value{
     public String name;
     //  type of value
     public VarType type;
+    //  length of array, -1 if not an array
+    public int length;
     //  init
     public Value(String name, VarType type){
         this.name = name;
         this.type = type;
+        this.length = -1;   //  This means variable is not an array
+    }
+    
+    //  init with length
+    public Value(String name, VarType type, int length){
+        this.name = name;
+        this.type = type;
+        this.length = length;
     }
 }
 
@@ -109,18 +119,16 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
         return value.name;
     }
 
-    public boolean variableExists(String varName) {
-        //  Check if variable was declared before (start from last element in list to the first one)
+    public boolean variableExists(String variableName) {
+        // Check if variable was declared before, starting from the most recent scope.
         for (int i = scope.size() - 1; i >= 0; i--) {
-            if (scope.get(i).containsKey(varName)) {
+            if (scope.get(i).containsKey(variableName)) {
                 return true;
             }
         }
+        // If variable was not declared, return false.
         return false;
-        //  If variable was declared before, return true
-        //  Else return false
-
-    }   //  REFACTOR
+    }
 
     public boolean variableExistsInScope(String varName) {
         return scope.get(scope.size() - 1).containsKey(varName);
@@ -177,6 +185,37 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
     public List<VarType> getFunctionArgs(String functionName) { return functions.get(functionName).args; }
 
     public VarType getFunctionType(String functionName) { return functions.get(functionName).type; }
+
+
+    //  Adds values to list (for array)
+    public void populateArrayArgs(ArrayList<String> arrayArgs, VarType declaredType, TODOLangParser.DeclarationContext ctx, Stack<Value> currentStack) {
+        while (!currentStack.isEmpty()) {
+            Value value = currentStack.pop();
+            if (value.type == declaredType) {
+                arrayArgs.add(0, value.name);
+            } else {
+                error(ctx.getStart().getLine(), "Type mismatch for global array value");
+            }
+        }
+    }
+
+    public int getArrayLength(String varName) {
+        //  Check if variable was declared before
+        if (variableExists(varName)) {
+            //  Go through scopes and get register
+            for (int i = scope.size() - 1; i >= 0; i--) {
+                if (scope.get(i).containsKey(varName)) {
+                    int arrLength = scope.get(i).get(varName).length;
+                    return arrLength;
+                }
+            }
+        }else {
+            error(0, "Variable " + varName + " was not declared");
+            return -1;
+        }
+        return -1;
+    }
+
 
     //  OVERRIDES
 
@@ -283,106 +322,169 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
         }
     }
 
+    @Override
+    public void exitArrayAccess(TODOLangParser.ArrayAccessContext ctx) {
+        String id = ctx.ID().getText();
+        String index = ctx.NUMBER().getText();
+
+        if (variableExists(id)) {
+            stack.push(new Value(id, VarType.VARIABLE, Integer.parseInt(index)));
+        }else {
+            error(ctx.getStart().getLine(), "Array " + id + " is not declared");
+        }
+    }
+
     //  Handles assignment procedure
     @Override
     public void exitAssignment(TODOLangParser.AssignmentContext ctx) {
-        String varName = ctx.ID().getText();
-        if (variableExists(varName)) {
-            Value value = stack.pop();
-            VarType varType = getVarType(varName);
-
-            if (value.type == varType) {
-                LLVMGenerator.assignVal(getVarRegister(varName), value.name, varType);
-            } else if (value.type == VarType.VARIABLE) {
-                loadValue(value);
-                LLVMGenerator.assignVal(getVarRegister(varName), "%" + (LLVMGenerator.reg - 1), varType);
-            } else {
-                error(ctx.getStart().getLine(), "Cannot assign " + value.type + " to " + varType);
+        if (ctx.arrayAccess() != null) {
+            Value exp = stack.pop();
+            Value array = stack.pop();
+            String id = getVarRegister(array.name);
+            String size = Integer.toString(getArrayLength(array.name));
+            String index = Integer.toString(array.length);
+            if (getVarType(array.name) == exp.type) {
+                LLVMGenerator.getPointerToArrayElement(id, size, index, exp.type);
+                LLVMGenerator.assignVal("%" + (LLVMGenerator.reg - 1), exp.name, exp.type);
             }
-        } else {
-            error(ctx.getStart().getLine(), "Variable " + varName + " is not declared");
+        }else {
+            String varName = ctx.ID().getText();
+            if (variableExists(varName)) {
+                Value value = stack.pop();
+                VarType varType = getVarType(varName);
+
+                if (value.type == varType) {
+                    LLVMGenerator.assignVal(getVarRegister(varName), value.name, varType);
+                } else if (value.type == VarType.VARIABLE) {
+                    loadValue(value);
+                    LLVMGenerator.assignVal(getVarRegister(varName), "%" + (LLVMGenerator.reg - 1), varType);
+                } else {
+                    error(ctx.getStart().getLine(), "Cannot assign " + value.type + " to " + varType);
+                }
+            } else {
+                error(ctx.getStart().getLine(), "Variable " + varName + " is not declared");
+            }
         }
     }
 
-    //  Handles declaration procedure
+    // Handles declaration procedure
     @Override
-    public void exitDeclaration(TODOLangParser.DeclarationContext ctx){
-
-        // FOR NOW, TO CHANGE
-        String scopeType = "%";
-
-        // Get type, ID, and check if variable was declared before
-        VarType type = typeStack.pop();
+    public void exitDeclaration(TODOLangParser.DeclarationContext ctx) {
+        VarType declaredType = typeStack.pop();
         String variableName = ctx.ID().getText();
 
-        //  Check if there is only one scope in the list
-        if(scope.size() == 1){
-            //  That means we are declaring global variables now
-            //  Check if same global variable wasn't declared before
-            if(!variableExists(variableName)){
-                //  Check if there is value assigned to variable
-                if(ctx.expression()!=null){
-                    //  Pop value from stack
-                    Value value = stack.pop();
-                    //  Check if value is the same type as variable
-                    if(value.type == type){
-                        //  Put variable in scope
-                        addVariable(variableName, new Value("@"+variableName, type));
-                        //  declare global variable
-                        LLVMGenerator.declareGlobalVariable("@"+variableName, type, value.name);
-                    }else {
-                        error(ctx.getStart().getLine(), "not the same type");
+        if (scope.size() == 1) { // Global variable declaration
+            if (!variableExists(variableName)) { // Check if variable is already declared
+
+                if (ctx.NUMBER() != null) {
+                    int numValues = Integer.parseInt(ctx.NUMBER().getText());
+                    if (numValues <= 0) {
+                        error(ctx.getStart().getLine(), "Invalid declared num of values in array");
+                        return;
                     }
-                }else{
-                    //  Put variable in scope
-                    addVariable(variableName, new Value("@"+variableName, type));
-                    //  Declare global variable equal to 0
-                    switch (type){
-                        case INT -> LLVMGenerator.declareGlobalVariable("@"+variableName, VarType.INT, "0");
-                        case DOUBLE -> LLVMGenerator.declareGlobalVariable("@"+variableName, VarType.DOUBLE, "0.0");
-                        case BOOL -> LLVMGenerator.declareGlobalVariable("@"+variableName, VarType.BOOL, "0");
-                        default -> error(ctx.getStart().getLine(), "Unknown type: " + type);
-                    }
-                }
-            }
 
-        }else { //  Declaring local variable
-            //  I need to check if variable was declared before only in the last scope
-            if(!variableExistsInScope(variableName)){
-                LLVMGenerator.declareVariable(type);
-
-                String reg = String.valueOf(LLVMGenerator.reg-1);
-                addVariable(variableName, new Value(scopeType+reg, type));
-
-                // Check if declaration also has assignment (expression)
-                if(ctx.expression()!=null){
-                    Value value = stack.pop();
-                    // Check if value from stack is variable and assign if necessary
-                    if(value.type == VarType.VARIABLE){
-                        VarType variableType = getVarType(value.name);
-                        // Check if value is the same type as declared variable
-                        if (type==variableType){
-                            loadValue(value);
-                            LLVMGenerator.assignVal(getVarRegister(variableName), "%"+(LLVMGenerator.reg-1), variableType);
-                        }else {
-                            // error - not the same type of value and variable
-                            error(ctx.getStart().getLine(), "variable and value have different type");
+                    ArrayList<String> arrayArgs = new ArrayList<>();
+                    // This means we have array declaration
+                    // Check if there is assignment in declaration
+                    if (ctx.arrayInitializer() != null) {
+                        // This means we have array declaration with assignment
+                        // Check if number of declared values in array is the same as stack size
+                        if (stack.size() == numValues) {
+                            populateArrayArgs(arrayArgs, declaredType, ctx, stack);
+                            addVariable(variableName, new Value("@" + variableName, declaredType, numValues));
+                            LLVMGenerator.declareGlobalArrayVariable("@" + variableName, declaredType, ctx.NUMBER().getText(), arrayArgs);
+                        } else {
+                            error(ctx.getStart().getLine(), "Incorrect number of values in array");
                         }
                     } else {
-                        //  Check for types
-                        if (value.type == type){
-                            LLVMGenerator.assignVal(getVarRegister(variableName), value.name, getVarType(variableName));
-                        }else {
-                            // error - not the same type of value and variable
-                            error(ctx.getStart().getLine(), "variable and value have different type");
+                        // This means we have array declaration without assignment
+                        // Just create array with zeros.
+                        addVariable(variableName, new Value("@" + variableName, declaredType, numValues));
+                        LLVMGenerator.declareGlobalArrayVariable("@" + variableName, declaredType, ctx.NUMBER().getText(), arrayArgs);
+                    }
+                } else {
+                    if (ctx.expression() != null) {
+                        Value value = stack.pop();
+                        if (value.type == declaredType) {
+                            addVariable(variableName, new Value("@" + variableName, declaredType));
+                            LLVMGenerator.declareGlobalVariable("@" + variableName, declaredType, value.name);
+                        } else {
+                            error(ctx.getStart().getLine(), "Type mismatch for global variable");
+                        }
+                    } else {
+                        addVariable(variableName, new Value("@" + variableName, declaredType));
+                        String defaultValue = switch (declaredType) {
+                            case INT -> "0";
+                            case DOUBLE -> "0.0";
+                            case BOOL -> "0";
+                            default -> throw new IllegalStateException("Unknown type: " + declaredType);
+                        };
+                        LLVMGenerator.declareGlobalVariable("@" + variableName, declaredType, defaultValue);
+                    }
+                }
+
+            }
+        } else { // Local variable declaration
+            if (!variableExistsInScope(variableName)) {
+
+                if (ctx.NUMBER() != null) {
+                    int numValues = Integer.parseInt(ctx.NUMBER().getText());
+                    if (numValues <= 0) {
+                        error(ctx.getStart().getLine(), "Invalid declared num of values in array");
+                        return;
+                    }
+
+                    ArrayList<String> arrayArgs = new ArrayList<>();
+                    // This means we have array declaration
+                    LLVMGenerator.declareLocalArrayVariable(declaredType, ctx.NUMBER().getText());
+                    String register = "%" + (LLVMGenerator.reg - 1);
+                    addVariable(variableName, new Value(register, declaredType, numValues));
+                    String tmpRegister;
+
+                    // Check if there is assignment in declaration
+                    if (ctx.arrayInitializer() != null) {
+                        // This means we have array declaration with assignment
+                        // Check if number of declared values in array is the same as stack size
+                        if (stack.size() == numValues) {
+                            populateArrayArgs(arrayArgs, declaredType, ctx, stack);
+                            //  getelement and store cycle to fill array
+                            for (int i = 0; i < arrayArgs.size(); i++) {
+                                LLVMGenerator.getPointerToArrayElement(register, ctx.NUMBER().getText(), String.valueOf(i), declaredType);
+                                tmpRegister = "%" + (LLVMGenerator.reg - 1);
+                                LLVMGenerator.assignVal(tmpRegister, arrayArgs.get(i), declaredType);
+                            }
+                        } else {
+                            error(ctx.getStart().getLine(), "Incorrect number of values in array");
+                        }
+                    }
+                } else {
+                    LLVMGenerator.declareVariable(declaredType);
+                    String register = "%" + (LLVMGenerator.reg - 1);
+                    addVariable(variableName, new Value(register, declaredType));
+
+                    if (ctx.expression() != null) {
+                        Value value = stack.pop();
+                        if (value.type == VarType.VARIABLE) {
+                            VarType valueType = getVarType(value.name);
+                            if (declaredType == valueType) {
+                                loadValue(value);
+                                LLVMGenerator.assignVal(register, "%" + (LLVMGenerator.reg - 1), valueType);
+                            } else {
+                                error(ctx.getStart().getLine(), "Type mismatch in assignment");
+                            }
+                        } else if (value.type == declaredType) {
+                            LLVMGenerator.assignVal(register, value.name, declaredType);
+                        } else {
+                            error(ctx.getStart().getLine(), "Type mismatch in assignment");
                         }
                     }
                 }
             } else {
-                error(ctx.getStart().getLine(), "variable can't be declared!");
+                error(ctx.getStart().getLine(), "Variable already declared in this scope");
             }
         }
     }
+
 
     // Handles unary operations such as negation and logical NOT
     @Override
@@ -475,14 +577,30 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
 
     @Override
     public void exitPrintStatement(TODOLangParser.PrintStatementContext ctx) {
-        String variableName = ctx.ID().getText();
+        if (ctx.arrayAccess() != null) {
+            Value arrayValue = stack.pop();
+            if (variableExists(arrayValue.name)) {
+                String id = getVarRegister(arrayValue.name);
+                String size = Integer.toString(getArrayLength(arrayValue.name));
+                String index = Integer.toString(arrayValue.length);
 
-        if (variableExists(variableName)) {
-            VarType variableType = getVarType(variableName);    //  REFACTOR
-            LLVMGenerator.printfVal(getVarRegister(variableName), variableType);
-        } else {
-            error(ctx.getStart().getLine(), "Variable " + variableName + " is not declared");
+                LLVMGenerator.getPointerToArrayElement(id, size, index, getVarType(arrayValue.name));
+                LLVMGenerator.printfVal("%" + (LLVMGenerator.reg - 1), getVarType(arrayValue.name));
+            }else {
+                error(ctx.getStart().getLine(), "Array " + arrayValue.name + " is not declared");
+            }
+
+        }else {
+            String variableName = ctx.ID().getText();
+
+            if (variableExists(variableName)) {
+                VarType variableType = getVarType(variableName);    //  REFACTOR
+                LLVMGenerator.printfVal(getVarRegister(variableName), variableType);
+            } else {
+                error(ctx.getStart().getLine(), "Variable " + variableName + " is not declared");
+            }
         }
+
     }
 
     @Override

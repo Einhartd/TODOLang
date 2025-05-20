@@ -1,3 +1,4 @@
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Stack;
 
@@ -224,6 +225,65 @@ class LLVMGenerator{
       main_text += id+" = global "+llvmType+" "+value+"\n";
    }
 
+   static void declareGlobalArrayVariable(String id, VarType type, String size, ArrayList<String> values) {
+      String llvmType;
+      String alignment;
+
+      switch (type) {
+         case INT -> {
+            llvmType = "i32";
+         }
+         case DOUBLE -> {
+            llvmType = "double";
+         }
+         case BOOL -> {
+            llvmType = "i1";
+         }
+         case FLOAT32 -> { // Zakładam, że FLOAT32 mapuje się na 'float' w LLVM IR
+            llvmType = "float";
+         }
+         default -> throw new IllegalArgumentException("Unknown type: " + type);
+      }
+
+      ArrayList<String> typedValues = new ArrayList<>();
+      for (String value : values) {
+         typedValues.add(llvmType + " " + value);
+      }
+
+      String initializer;
+      if (values.isEmpty()) {
+         initializer = "zeroinitializer";
+      } else {
+         initializer = "[" + String.join(", ", typedValues) + "]";
+      }
+
+      main_text += id + " = global [" + size + " x " + llvmType + "] " + initializer + "\n";
+   }
+
+   static void declareLocalArrayVariable(VarType type, String size){
+      String llvmType;
+      switch (type){
+         case INT -> llvmType = "i32";
+         case DOUBLE -> llvmType = "double";
+         case BOOL -> llvmType = "i1";
+         case FLOAT32 -> llvmType = "float";
+         default -> throw new IllegalArgumentException("Unknown type: " + type);
+      }
+      main_text += "%"+reg+" = alloca ["+size+" x "+llvmType+"]\n";
+      reg++;
+   }
+
+   static void getPointerToArrayElement(String id, String size, String index, VarType type){
+      String valType = "";
+      switch(type){
+         case INT -> valType = "i32";
+         case DOUBLE -> valType = "double";
+         case BOOL -> valType = "i1";
+         case FLOAT32 -> valType = "float";
+      }
+      main_text += "%"+reg+" = getelementptr ["+size+" x "+valType+"], ptr "+id+", i32 0, i32 "+index+"\n";
+      reg++;
+   }
 
    static void assignVal(String id, String value, VarType type){
       String valType = "";
@@ -364,22 +424,18 @@ class LLVMGenerator{
    static void scanfVar(String id, VarType type){
       String size = "";
       String str = "";
-      String valType = "";
       switch(type){
          case INT:
             size = "3";
             str = "@strs";
-            valType = "i32";
             break;
          case DOUBLE:
             size = "4";
             str = "@strsd";
-            valType = "double";
             break;
          case FLOAT32:
             size = "4";
             str = "@strpf"; // dodaj globalną zmienną
-            valType = "float";
             break;
       }
       main_text += "%"+reg+" = call i32 (i8*, ...) @__isoc99_scanf(i8* getelementptr inbounds (["+size+" x i8], ptr "+str+", i32 0, i32 0), ptr "+id+")\n";
@@ -432,16 +488,6 @@ class LLVMGenerator{
       reg++;
    }
 
-   // obsługa null
-   // szczerze to nie wiem jak to zaimplemntować
-   // dałem obecnie obsługę null jako fałsz
-
-   // REFACTOR
-   static void assign_null(String id) {
-      main_text += "store i1 0, ptr %" + id + "\n";
-   }
-
-   // negacja logiczna
 
    static void not_bool(String val) {
       main_text += "%" + reg + " = xor i1 " + val + ", 1\n";
@@ -458,26 +504,6 @@ class LLVMGenerator{
          default -> throw new IllegalArgumentException("Nieznany operator: " + op);
       };
       main_text += "%" + reg + " = " + llvmOp + " i1 " + val1 + ", " + val2 + "\n";
-      reg++;
-   }
-
-   // And
-   static void and_bool(String val1, String val2) {
-      main_text += "%" + reg + " = and i1 " + val1 + ", " + val2 + "\n";
-      reg++;
-   }
-
-   // Or
-
-   static void or_bool(String val1, String val2) {
-      main_text += "%" + reg + " = or i1 " + val1 + ", " + val2 + "\n";
-      reg++;
-   }
-
-   // Xor
-
-   static void xor_bool(String val1, String val2) {
-      main_text += "%" + reg + " = xor i1 " + val1 + ", " + val2 + "\n";
       reg++;
    }
 

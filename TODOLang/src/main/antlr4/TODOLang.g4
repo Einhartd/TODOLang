@@ -14,7 +14,7 @@ program
 statement
     : expression ';'    // Expression statement (with trailing semicolon)
     | declaration       // Variable declaration
-    | assignment        // Variable assignment
+    | assignment        // Variable assignment (now includes array assignment)
     | printStatement    // Output statement
     | readStatement     // Input statement
     | conditional       // If statement
@@ -24,13 +24,13 @@ statement
     | classDeclaration
     ;
 
-// Klasy i struktury
+// Structures and classes
 structureDeclaration
     : STRUCT ID '{' structMember* '}' ';'
     ;
 
 structMember
-    : type ID ';'
+    : typeSpecifier ID ';'
     ;
 
 classDeclaration
@@ -38,8 +38,8 @@ classDeclaration
     ;
 
 classMember
-    : declaration                        // pole
-    | functionDeclaration                // metoda
+    : declaration                        // field
+    | functionDeclaration                // method
     ;
 
 // Function declaration
@@ -52,7 +52,7 @@ parameterList
     ;
 
 parameter
-    : type ID
+    : typeSpecifier ID
     ;
 
 functionBlock
@@ -83,22 +83,39 @@ loopCondition
 
 // Print statement - outputs an expression value or variable
 printStatement
-    : PRINT ID ';'
+    : PRINT (ID | arrayAccess) ';'
     ;
 
 // Read statement - reads a value into a variable
 readStatement
-    : READ ID ';'
+    : READ (ID | arrayAccess) ';'
     ;
 
-// Assignment - sets a variable to the value of an expression
+// Assignment - sets a variable or array element to the value of an expression
 assignment
-    : ID '=' expression ';'
+    : (ID | arrayAccess) '=' expression ';'
+    ;
+
+// Array access expression (only simple numeric indexing)
+arrayAccess
+    : ID '[' (NUMBER) ']'
+    ;
+
+// Array initializer
+arrayInitializer
+    : '{' expression (',' expression)* '}'
+    ;
+
+// Type specifier - can be a simple type or an array type
+typeSpecifier
+    : type
+    | type '[' NUMBER ']'  // Array type
     ;
 
 // Declaration - creates a new variable with optional initialization
 declaration
-    : type ID ('=' expression)? ';'
+    : type '[' NUMBER ']' ID ('=' arrayInitializer)? ';'  // Array declaration with optional initialization
+    | type ID ('=' expression)? ';'
     ;
 
 // If statement with optional else
@@ -138,20 +155,10 @@ block
 type
     : INTEGER_TYPE    // Integer type (TODOint)
     | DOUBLE_TYPE     // Floating-point type (TODOdouble)
-    | FLOAT32_TYPE       // dodatek
+    | FLOAT32_TYPE    // dodatek
     | BOOL_TYPE       // Boolean type (TODObool)
     | VOID_TYPE       // Void type
     ;
-
-/*
- * EXPRESSION GRAMMAR
- * The following rules define expressions with proper operator precedence
- * Each rule level represents a different precedence level (higher = lower precedence)
- */
-
-// Expression is the top-level expression rule
-//expression
-//    : comparison ;
 
 // Expression is the top-level expression rule
 expression
@@ -204,15 +211,15 @@ typeCast
 
 // Primary expressions - highest precedence (level 6)
 primary
-    : NUMBER            // Integer literal
-    | REAL_NUMBER       // Floating-point literal
-    | TRUE              // Boolean literal 'true'
-    | FALSE             // Boolean literal 'false'
-    | NULL              // Null literal
-    | ID                // Variable reference
-    | functionCall      // Function call
+    : NUMBER              // Integer literal
+    | REAL_NUMBER         // Floating-point literal
+    | TRUE                // Boolean literal 'true'
+    | FALSE               // Boolean literal 'false'
+    | NULL                // Null literal
+    | ID                  // Variable reference
+    | arrayAccess         // Array element access
+    | functionCall        // Function call
     | LPAREN expression RPAREN  // Parenthesized expression
-    | primary '.' ID    // Dostęp do pola/metody
     ;
 
 /*
@@ -259,6 +266,10 @@ XOR: 'TODOxor' | '^' ;
 // Symbols and operators
 LPAREN : '(' ;
 RPAREN : ')' ;
+LBRACKET : '[' ;
+RBRACKET : ']' ;
+LBRACE : '{' ;
+RBRACE : '}' ;
 PLUS : '+' ;
 MINUS : '-' ;
 MUL : '*' ;
