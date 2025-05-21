@@ -68,6 +68,10 @@ functionCall
     : ID LPAREN argumentList? RPAREN
     ;
 
+structAccess
+    : ID '.' ID
+    ;
+
 // Argument list
 argumentList
     : expression (',' expression)*
@@ -116,6 +120,7 @@ typeSpecifier
 declaration
     : type '[' NUMBER ']' ID ('=' arrayInitializer)? ';'  // Array declaration with optional initialization
     | type ID ('=' expression)? ';'
+//    | ID ID '=' structInitializer ';'
     ;
 
 // If statement with optional else
@@ -159,12 +164,17 @@ type
     | BOOL_TYPE       // Boolean type (TODObool)
     | STRING_TYPE     // String type (TODOstring)
     | VOID_TYPE       // Void type
+    | ID
     ;
 
 // Expression is the top-level expression rule
 expression
     : booleanExpr
     ;
+//
+//structInitializer
+//    : '{' expression (',' expression)* '}'
+//    ;
 
 // Boolean operations (AND, OR, XOR) - all at the same precedence level
 booleanExpr
@@ -221,6 +231,7 @@ primary
     | ID                  // Variable reference
     | arrayAccess         // Array element access
     | functionCall        // Function call
+    | structAccess
     | LPAREN expression RPAREN  // Parenthesized expression
     ;
 
