@@ -1,0 +1,7 @@
+TODOint main(){
+  TODOint[2] x = {1,2};
+  TODOint[1] y = {3};
+  y[0] = x[1];
+  TODOprint y[0];
+  TODOreturn 0;
+}

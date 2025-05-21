@@ -655,7 +655,7 @@ public class TODOLangCompilerTest {
     }
 
     @Test
-    public void arrayTest() throws Exception {
+    public void arrayBasicTest() throws Exception {
         // Create test file directory if it doesn't exist
         Path testDir = Paths.get("src/test/resources");
         Files.createDirectories(testDir);
@@ -668,6 +668,205 @@ public class TODOLangCompilerTest {
         assertEquals("3", output, "Program should print 3");
         System.err.println("Program output: " + output + "\n\n");
     }
+
+    @Test
+    public void arrayAssignmentTest() throws Exception {
+        // Create test file directory if it doesn't exist
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+
+        Path testFile = testDir.resolve("arrayAssignmentTest.todo");
+        // Read source from file
+        String source = readSourceFromFile(testFile.toString());
+        String llvmIR = compile(source);
+        String output = runLLVM(llvmIR);
+        assertEquals("4", output, "Program should print 4");
+        System.err.println("Program output: " + output + "\n\n");
+    }
+
+    @Test
+    public void arrayToArrayAssignmentTest() throws Exception {
+        // Create test file directory if it doesn't exist
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+
+        Path testFile = testDir.resolve("arrayToArrayAssignmentTest.todo");
+        // Read source from file
+        String source = readSourceFromFile(testFile.toString());
+        String llvmIR = compile(source);
+        String output = runLLVM(llvmIR);
+        assertEquals("2", output, "Program should print 2");
+        System.err.println("Program output: " + output + "\n\n");
+    }
+
+    @Test
+    public void arrayPrintTest() throws Exception {
+        // Create test file directory if it doesn't exist
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+
+        Path testFile = testDir.resolve("arrayPrintTest.todo");
+        // Read source from file
+        String source = readSourceFromFile(testFile.toString());
+        String llvmIR = compile(source);
+        String output = runLLVM(llvmIR);
+        assertEquals("1\n2", output, "Program should print 1 2 ");
+        System.err.println("Program output: " + output + "\n\n");
+    }
+
+    @Test
+    public void arrayReadTest() throws Exception {
+        // Create test file directory if it doesn't exist
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+
+        Path testFile = testDir.resolve("arrayReadTest.todo");
+
+        // Read source from file
+        String source = readSourceFromFile(testFile.toString());
+        String llvmIR = compile(source);
+
+        // Print LLVM IR for debugging
+        System.err.println("LLVM IR contents:\n" + llvmIR);
+
+        // Create a temporary file with test input
+        Path tempDir = Files.createTempDirectory("test");
+        Path irFile = tempDir.resolve("test.ll");
+        Path inputFile = tempDir.resolve("input.txt");
+
+        String input = "42\n";
+
+        // Write input data
+        Files.write(inputFile, input.getBytes());
+
+        // Write LLVM IR
+        Files.write(irFile, llvmIR.getBytes());
+
+        // Run with input redirection
+        ProcessBuilder pb = new ProcessBuilder("lli", irFile.toString());
+        pb.redirectInput(inputFile.toFile());
+        Process process = pb.start();
+
+        // Capture output
+        BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()));
+        String output = reader.readLine();
+
+        // Wait for process to complete
+        int exitCode = process.waitFor();
+        if (exitCode != 0) {
+            BufferedReader errorReader = new BufferedReader(new InputStreamReader(process.getErrorStream()));
+            String error = errorReader.lines().collect(Collectors.joining("\n"));
+            throw new RuntimeException("lli failed with exit code " + exitCode + ": " + error);
+        }
+
+        // Cleanup
+        Files.deleteIfExists(irFile);
+        Files.deleteIfExists(inputFile);
+        Files.deleteIfExists(tempDir);
+
+        assertEquals("42", output, "Program should read and print 42");
+        System.err.println("Program output: " + output+"\n\n");
+    }
+
+    @Test
+    public void stringDeclarationAndPrintTest() throws Exception {
+        // Create test file directory if it doesn't exist
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+
+        Path testFile = testDir.resolve("stringDeclarationAndPrintTest.todo");
+        // Read source from file
+        String source = readSourceFromFile(testFile.toString());
+        String llvmIR = compile(source);
+        String output = runLLVM(llvmIR);
+        assertEquals("Hello World!", output, "Program should print \"Hello World!\"");
+        System.err.println("Program output: " + output + "\n\n");
+    }
+
+    @Test
+    public void stringDeclarationTest() throws Exception {
+        // Create test file directory if it doesn't exist
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+
+        Path testFile = testDir.resolve("stringDeclarationTest.todo");
+        // Read source from file
+        String source = readSourceFromFile(testFile.toString());
+        String llvmIR = compile(source);
+        String output = runLLVM(llvmIR);
+        assertEquals("Hi there!", output, "Program should print \"Hi there!\"");
+        System.err.println("Program output: " + output + "\n\n");
+    }
+
+    @Test
+    public void stringAssignmentTest() throws Exception {
+        // Create test file directory if it doesn't exist
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+
+        Path testFile = testDir.resolve("stringAssignmentTest.todo");
+        // Read source from file
+        String source = readSourceFromFile(testFile.toString());
+        String llvmIR = compile(source);
+        String output = runLLVM(llvmIR);
+        assertEquals("test", output, "Program should print \"test\"");
+        System.err.println("Program output: " + output + "\n\n");
+    }
+
+    @Test
+    public void stringReadTest() throws Exception {
+        // Create test file directory if it doesn't exist
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+
+        Path testFile = testDir.resolve("stringReadTest.todo");
+
+        // Read source from file
+        String source = readSourceFromFile(testFile.toString());
+        String llvmIR = compile(source);
+
+        // Print LLVM IR for debugging
+        System.err.println("LLVM IR contents:\n" + llvmIR);
+
+        // Create a temporary file with test input
+        Path tempDir = Files.createTempDirectory("test");
+        Path irFile = tempDir.resolve("test.ll");
+        Path inputFile = tempDir.resolve("input.txt");
+
+        String input = "test123!\n";
+
+        // Write input data
+        Files.write(inputFile, input.getBytes());
+
+        // Write LLVM IR
+        Files.write(irFile, llvmIR.getBytes());
+
+        // Run with input redirection
+        ProcessBuilder pb = new ProcessBuilder("lli", irFile.toString());
+        pb.redirectInput(inputFile.toFile());
+        Process process = pb.start();
+
+        // Capture output
+        BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()));
+        String output = reader.readLine();
+
+        // Wait for process to complete
+        int exitCode = process.waitFor();
+        if (exitCode != 0) {
+            BufferedReader errorReader = new BufferedReader(new InputStreamReader(process.getErrorStream()));
+            String error = errorReader.lines().collect(Collectors.joining("\n"));
+            throw new RuntimeException("lli failed with exit code " + exitCode + ": " + error);
+        }
+
+        // Cleanup
+        Files.deleteIfExists(irFile);
+        Files.deleteIfExists(inputFile);
+        Files.deleteIfExists(tempDir);
+
+        assertEquals("test123!", output, "Program should read and print test123!");
+        System.err.println("Program output: " + output+"\n\n");
+    }
+
 
 //    @Test
 //    public void RozszerzeniePrecyzji() throws Exception {

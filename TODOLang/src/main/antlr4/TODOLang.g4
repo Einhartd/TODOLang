@@ -44,7 +44,7 @@ classMember
 
 // Function declaration
 functionDeclaration
-    : (INTEGER_TYPE | DOUBLE_TYPE | BOOL_TYPE | VOID_TYPE) ID LPAREN parameterList? RPAREN functionBlock
+    : (INTEGER_TYPE | DOUBLE_TYPE | BOOL_TYPE | STRING_TYPE | VOID_TYPE) ID LPAREN parameterList? RPAREN functionBlock
     ;
 
 parameterList
@@ -83,7 +83,7 @@ loopCondition
 
 // Print statement - outputs an expression value or variable
 printStatement
-    : PRINT (ID | arrayAccess) ';'
+    : PRINT (ID | arrayAccess | STRING_LITERAL | expression) ';'
     ;
 
 // Read statement - reads a value into a variable
@@ -157,6 +157,7 @@ type
     | DOUBLE_TYPE     // Floating-point type (TODOdouble)
     | FLOAT32_TYPE    // dodatek
     | BOOL_TYPE       // Boolean type (TODObool)
+    | STRING_TYPE     // String type (TODOstring)
     | VOID_TYPE       // Void type
     ;
 
@@ -213,6 +214,7 @@ typeCast
 primary
     : NUMBER              // Integer literal
     | REAL_NUMBER         // Floating-point literal
+    | STRING_LITERAL      // String literal
     | TRUE                // Boolean literal 'true'
     | FALSE               // Boolean literal 'false'
     | NULL                // Null literal
@@ -240,6 +242,7 @@ INTEGER_TYPE: 'TODOint' ;
 DOUBLE_TYPE: 'TODOdouble' | 'TODOfloat64' ;
 FLOAT32_TYPE: 'TODOfloat32' ;
 BOOL_TYPE: 'TODObool' ;
+STRING_TYPE: 'TODOstring' ;
 
 // I/O keywords
 PRINT: 'TODOprint' ;
@@ -288,6 +291,9 @@ GREATER: '>' ;
 LESS: '<' ;
 GREATER_EQUAL: '>=' ;
 LESS_EQUAL: '<=' ;
+
+// String literals
+STRING_LITERAL: '"' (~["\r\n] | '\\"')* '"';
 
 // Identifiers and literals
 ID : [a-zA-Z][a-zA-Z0-9]* ;          // Variable names (letters followed by letters/digits)

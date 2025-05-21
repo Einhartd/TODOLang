@@ -1,0 +1,6 @@
+TODOint main(){
+  TODOstring x = "Hi there!";
+  TODOstring y = x;
+  TODOprint y;
+  TODOreturn 0;
+}

@@ -18,6 +18,7 @@ class LLVMGenerator{
    static String header_text = "";
    static String main_text = "";
    static int reg = 1;
+   static int header_reg = 1;
 
    // used for breakers
    static int br = 0;
@@ -170,33 +171,62 @@ class LLVMGenerator{
    static void printfVal(String id, VarType type){
       String valType = "";
       String strp = "";
+      String loadedValueRegister = "";
+
       switch(type){
          case INT:
             loadVariable(id, type);
             valType = "i32";
             strp = "@strpi";
+            loadedValueRegister = "%"+(reg-1);
             break;
          case DOUBLE:
             loadVariable(id, type);
             valType = "double";
             strp = "@strpd";
+            loadedValueRegister = "%"+(reg-1);
             break;
          case FLOAT32:
             loadVariable(id, type);
             valType = "float";
-            strp = "@strpd";
+            strp = "@strpf";
+            loadedValueRegister = "%"+(reg-1);
             break;
          case BOOL:
             loadVariable(id, type);
-            String register = "%"+(reg-1);
-            zext_bool_to_int(register);
+            String boolRegister = "%"+(reg-1);
+            zext_bool_to_int(boolRegister);
             valType = "i32";
             strp = "@strpi";
+            loadedValueRegister = "%"+(reg-1);
+            break;
+         case STRING:
+            valType = "ptr";
+            strp = "@.strps";
+            loadedValueRegister = id;
             break;
          default:
-            break;
+            System.err.println("Unsupported type for printing: " + type);
+            return;
       }
-      main_text += "%"+reg+" = call i32 (i8*, ...) @printf(i8* getelementptr inbounds ([4 x i8], ptr "+strp+", i32 0, i32 0), "+valType+" %"+(reg-1)+")\n";
+
+      String formatArraySize = "";
+      switch(strp){
+         case "@strpi": formatArraySize = "4"; break;
+         case "@strpd": formatArraySize = "4"; break;
+         case "@strpf": formatArraySize = "4"; break;
+         case "@.strps": formatArraySize = "4"; break;
+         case "@strs": formatArraySize = "3"; break;
+         case "@strsd": formatArraySize = "4"; break;
+         default: formatArraySize = "4";
+      }
+
+      main_text += "%"+reg+" = call i32 (ptr, ...) @printf(ptr getelementptr inbounds (["+formatArraySize+" x i8], ptr "+strp+", i32 0, i32 0), "+valType+" "+loadedValueRegister+")\n";
+      reg++;
+   }
+
+   static void printSpace(){
+      main_text += "%"+reg+" = call i32 (i8*, ...) @printf(i8* getelementptr inbounds ([2 x i8], ptr @str_space, i32 0, i32 0))\n";
       reg++;
    }
 
@@ -285,6 +315,72 @@ class LLVMGenerator{
       reg++;
    }
 
+   static void declareStringLiteral(String value, int length){
+      length = length + 1;
+      String lengthStr = String.valueOf(length);
+      header_text += "@.str."+header_reg+" = private unnamed_addr constant ["+lengthStr+" x i8] c\""+value+"\\00\"\n";
+      header_reg++;
+   }
+
+   static void declareString(){
+      main_text += "%"+reg+" = alloca [256 x i8]\n";
+      reg++;
+   }
+
+   static void initializeStringBuffer(String id, String literal, int length){
+      length++;
+      // Get start of literal
+      main_text += "%"+reg+" = getelementptr inbounds ["+length+" x i8], ptr "+literal+", i64 0, i64 0\n";
+      int startLiteral = reg;
+      reg++;
+      // Copy string to buffer
+      main_text += "call void @llvm.memcpy.p0.p0.i64(ptr "+id+", ptr %"+startLiteral+", i64 "+length+", i1 false)\n";
+      // Get remaining buffer ptr
+      main_text += "%"+reg+" = getelementptr inbounds i8, ptr "+id+", i64 "+length+"\n";
+      int endBuffer = reg;
+      reg++;
+      // Calc sub of buffer
+      main_text += "%"+reg+" = sub i64 256, "+length+"\n";
+      int sub = reg;
+      reg++;
+      // Fill rest of buffer with 0
+      main_text += "call void @llvm.memset.p0.i64(ptr %"+endBuffer+", i8 0, i64 %"+sub+", i1 false)\n";
+   }
+
+   static void copyStringBuffer(String fromString, String toString){
+      main_text += "call void @llvm.memcpy.p0.p0.i64(ptr "+toString+", ptr "+fromString+", i64 256, i1 false)\n";
+   }
+
+   static void concatStrings(String output, String id1, String id2, int length1, int length2){
+      // TODO
+      int length = length1 + length2;
+      // alloc tmp buffer
+      main_text += "%"+reg+" = alloca [256 x i8]\n";
+      String tmpBuffer = "%"+reg;
+      reg++;
+      // copy id1 to tmp buffer
+      main_text += "call void @llvm.memcpy.p0.p0.i64(ptr "+tmpBuffer+", ptr "+id1+", i64 "+length1+", i1 false)\n";
+      // find place to paste buffer
+      main_text += "%"+reg+" = getelementptr inbounds i8, ptr "+tmpBuffer+", i64 "+length1+"\n";
+      reg++;
+      // copy id2 to tmp buffer
+      main_text += "call void @llvm.memcpy.p0.p0.i64(ptr %"+(reg-1)+", ptr "+id2+", i64 "+length2+", i1 false)\n";
+      // add null terminator
+      main_text += "%"+reg+" = getelementptr inbounds i8, ptr "+tmpBuffer+", i64 "+length+"\n";
+      reg++;
+      main_text += "call void @llvm.memset.p0.i64(ptr %"+(reg-1)+", i8 0, i64 1, i1 false)\n";
+      // fill tmp buffer with 0
+      main_text += "%"+reg+" = getelementptr inbounds i8, ptr "+tmpBuffer+", i64 "+(length+1)+"\n";
+      reg++;
+      int toZero = 256 - length;
+      main_text += "call void @llvm.memset.p0.i64(ptr %"+(reg-1)+", i8 0, i64 "+toZero+", i1 false)\n";
+
+      // copy tmp buffer to id1
+      main_text += "call void @llvm.memcpy.p0.p0.i64(ptr "+id1+", ptr "+tmpBuffer+", i64 256, i1 false)\n";
+
+   }
+
+
    static void assignVal(String id, String value, VarType type){
       String valType = "";
       switch(type){
@@ -303,6 +399,7 @@ class LLVMGenerator{
          case DOUBLE -> valType = "double";
          case BOOL -> valType = "i1";
          case FLOAT32 -> valType = "float";
+         case STRING -> valType = "ptr";
       }
       main_text += "%"+reg+" = load "+valType+", ptr "+id+"\n";
       reg++;
@@ -322,7 +419,7 @@ class LLVMGenerator{
          }
          case FLOAT32 -> {
             valType = "float";
-            operation = "fadd"; // lub fsub, fmul, fdiv odpowiednio
+            operation = "fadd";
          }
       }
       main_text += "%"+reg+" = "+operation+" "+valType+" "+val1+", "+val2+"\n";
@@ -343,7 +440,7 @@ class LLVMGenerator{
          }
          case FLOAT32 -> {
             valType = "float";
-            operation = "fadd"; // lub fsub, fmul, fdiv odpowiednio
+            operation = "fsub";
          }
 
       }
@@ -365,7 +462,7 @@ class LLVMGenerator{
          }
          case FLOAT32 -> {
             valType = "float";
-            operation = "fadd"; // lub fsub, fmul, fdiv odpowiednio
+            operation = "fmul";
          }
       }
       main_text += "%"+reg+" = "+operation+" "+valType+" "+val1+", "+val2+"\n";
@@ -386,7 +483,7 @@ class LLVMGenerator{
          }
          case FLOAT32 -> {
             valType = "float";
-            operation = "fadd"; // lub fsub, fmul, fdiv odpowiednio
+            operation = "fdiv";
          }
       }
       main_text += "%"+reg+" = "+operation+" "+valType+" "+val1+", "+val2+"\n";
@@ -433,16 +530,23 @@ class LLVMGenerator{
             size = "4";
             str = "@strsd";
             break;
-         case FLOAT32:
-            size = "4";
-            str = "@strpf"; // dodaj globalną zmienną
+         case BOOL:
+            size = "3";
+            str = "@strs";
             break;
+         case STRING:
+            size = "3";
+            str = "@.str.format_s";
+            break;
+         default:
+            System.err.println("Nieobsługiwany typ dla scanf: " + type);
+            return;
       }
-      main_text += "%"+reg+" = call i32 (i8*, ...) @__isoc99_scanf(i8* getelementptr inbounds (["+size+" x i8], ptr "+str+", i32 0, i32 0), ptr "+id+")\n";
+
+      main_text += "%"+reg+" = call i32 (ptr, ...) @__isoc99_scanf(ptr getelementptr inbounds (["+size+" x i8], ptr "+str+", i32 0, i32 0), ptr "+id+")\n";
       reg++;
    }
 
-   // obsługa operatorów porównania dla całkowitych
 
    static void cmpI32(String op, String val1, String val2) {
       String llvmOp = switch (op) {
@@ -484,7 +588,7 @@ class LLVMGenerator{
          case ">=" -> "oge";
          default -> throw new IllegalArgumentException("Nieznany operator: " + op);
       };
-      main_text += "%" + reg + " = fcmp " + llvmOp + " " + " float32 " + " " + val1 + ", " + val2 + "\n";
+      main_text += "%" + reg + " = fcmp " + llvmOp + " float " + val1 + ", " + val2 + "\n";
       reg++;
    }
 
@@ -536,10 +640,18 @@ class LLVMGenerator{
       text += "@strs = constant [3 x i8] c\"%d\\00\"\n";
       text += "@strsd = constant [4 x i8] c\"%lf\\00\"\n";
       text += "@strpf = constant [4 x i8] c\"%f\\0A\\00\"\n";
+      text += "@.strps = private unnamed_addr constant [4 x i8] c\"%s\\0A\\00\"\n";
+      text += "@str_space = constant [2 x i8] c\" \\00\"\n";
+      text += "declare void @llvm.memcpy.p0.p0.i64(ptr noalias nocapture writeonly, ptr noalias nocapture readonly, i64, i1 immarg)\n";
+      text += "declare void @llvm.memset.p0.i64(ptr nocapture writeonly, i8, i64, i1 immarg)\n";
+      text += "@.str.format_s = private unnamed_addr constant [3 x i8] c\"%s\\00\"\n";
       text += header_text;
       text += main_text;
 
       
       return text;
    }
+
+
+
 }

@@ -11,6 +11,7 @@ enum VarType{
     DOUBLE,
     FLOAT32,
     BOOL,
+    STRING,
     UNKNOWN,
     SYMBOL,
     VARIABLE,
@@ -89,7 +90,7 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
             return "null";
         }
         return "null";
-    }   //TODO
+    }
 
     //  Helper method to get variable type
     public VarType getVarType(String varName) { // TODO
@@ -107,6 +108,20 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
         }
         //
         return VarType.UNKNOWN;
+    }
+
+    public void setVarLength(String varName, int length) {
+        //  Check if variable was declared before
+        if (variableExists(varName)) {
+            //  Go through scopes and get register
+            for (int i = scope.size() - 1; i >= 0; i--) {
+                if (scope.get(i).containsKey(varName)) {
+                    scope.get(i).get(varName).length = length;
+                }
+            }
+        }else {
+            error(0, "Variable " + varName + " was not declared");
+        }
     }
 
 
@@ -186,7 +201,7 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
 
     public VarType getFunctionType(String functionName) { return functions.get(functionName).type; }
 
-
+    //  ARRAY HANDLING
     //  Adds values to list (for array)
     public void populateArrayArgs(ArrayList<String> arrayArgs, VarType declaredType, TODOLangParser.DeclarationContext ctx, Stack<Value> currentStack) {
         while (!currentStack.isEmpty()) {
@@ -216,6 +231,12 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
         return -1;
     }
 
+    public void loadArrayIndex(String id, String size, String index, VarType type) {
+        LLVMGenerator.getPointerToArrayElement(id, size, index, type);
+        LLVMGenerator.loadVariable("%" + (LLVMGenerator.reg - 1), type);
+    }
+
+    //  END OF ARRAY HANDLING
 
     //  OVERRIDES
 
@@ -268,7 +289,9 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
             typeStack.push(VarType.VOID);
         } else if (ctx.FLOAT32_TYPE() != null){
             typeStack.push(VarType.FLOAT32);
-        }else {
+        } else if (ctx.STRING_TYPE() != null){
+            typeStack.push(VarType.STRING);
+        } else {
             error(ctx.getStart().getLine(), "incorrect type");
         }
     }
@@ -279,47 +302,43 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
      */
     @Override
     public void exitPrimary(TODOLangParser.PrimaryContext ctx) {
-        if (ctx.getChildCount() == 1 && ctx.functionCall() == null) {
-            Value value;
-            // If primary is a number or a real number
-            if (ctx.NUMBER() != null) {
-                value = new Value(ctx.NUMBER().getText(), VarType.INT);
-            } else if (ctx.REAL_NUMBER() != null) {
-                String text = ctx.REAL_NUMBER().getText();
-                if (text.endsWith("f") || text.endsWith("F")) {
-                    value = new Value(text.replace("f", "").replace("F", ""), VarType.FLOAT32);
-                } else {
-                    value = new Value(text, VarType.DOUBLE);
-                }
-            }
-            // If primary is a boolean value
-            else if (ctx.TRUE() != null) {
-                value = new Value("1", VarType.BOOL);
+        if (ctx.arrayAccess() != null || ctx.getChildCount() != 1 || ctx.functionCall() != null) {
+            return; // No action needed for array access, multiple children, or function calls
+        }
 
-            } else if (ctx.FALSE() != null) {
-                value = new Value("0", VarType.BOOL);
-            }
-            // If primary is null
-            else if (ctx.NULL() != null) {
-                value = new Value(ctx.NULL().getText(), VarType.UNKNOWN);
-            }
-            // If primary is a variable
-            else if (ctx.ID() != null) {
-                String variableName = ctx.ID().getText();
-                if (variableExists(variableName)) {
-                    value = new Value(variableName, VarType.VARIABLE);
-                } else {
-                    error(ctx.getStart().getLine(), "Variable " + variableName + " is not declared");
-                    return;
-                }
+        Value value;
+        String text;
+
+        if (ctx.NUMBER() != null) {
+            value = new Value(ctx.NUMBER().getText(), VarType.INT);
+        } else if (ctx.REAL_NUMBER() != null) {
+            text = ctx.REAL_NUMBER().getText();
+            VarType type = text.endsWith("f") || text.endsWith("F") ? VarType.FLOAT32 : VarType.DOUBLE;
+            value = new Value(text.replaceAll("[fF]", ""), type);
+        } else if (ctx.STRING_LITERAL() != null) {
+            text = ctx.STRING_LITERAL().getText().replace("\"", "");
+            LLVMGenerator.declareStringLiteral(text, text.length());
+            value = new Value("@.str." + (LLVMGenerator.header_reg - 1), VarType.STRING, text.length());
+        } else if (ctx.TRUE() != null) {
+            value = new Value("1", VarType.BOOL);
+        } else if (ctx.FALSE() != null) {
+            value = new Value("0", VarType.BOOL);
+        } else if (ctx.NULL() != null) {
+            value = new Value(ctx.NULL().getText(), VarType.UNKNOWN);
+        } else if (ctx.ID() != null) {
+            text = ctx.ID().getText();
+            if (variableExists(text)) {
+                value = new Value(text, VarType.VARIABLE);
             } else {
-                error(ctx.getStart().getLine(), "Incorrect primary");
+                error(ctx.getStart().getLine(), "Variable " + text + " is not declared");
                 return;
             }
-            stack.push(value);
         } else {
-            // If more than 1 child it means there is another expression inside primary.
+            error(ctx.getStart().getLine(), "Incorrect primary");
+            return;
         }
+
+        stack.push(value);
     }
 
     @Override
@@ -334,30 +353,89 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
         }
     }
 
-    //  Handles assignment procedure
+    /**
+     * Handles assignment procedures for variables and array elements.
+     * @param ctx The context of the assignment in the parse tree.
+     */
     @Override
     public void exitAssignment(TODOLangParser.AssignmentContext ctx) {
+        // Handle array access assignment
         if (ctx.arrayAccess() != null) {
-            Value exp = stack.pop();
-            Value array = stack.pop();
-            String id = getVarRegister(array.name);
-            String size = Integer.toString(getArrayLength(array.name));
-            String index = Integer.toString(array.length);
-            if (getVarType(array.name) == exp.type) {
-                LLVMGenerator.getPointerToArrayElement(id, size, index, exp.type);
-                LLVMGenerator.assignVal("%" + (LLVMGenerator.reg - 1), exp.name, exp.type);
+            // Assignment to array element without variable name
+            if (ctx.ID() == null) {
+                Value value = stack.pop();
+                Value targetArray = stack.pop();
+                String targetId = getVarRegister(targetArray.name);
+                String targetSize = Integer.toString(getArrayLength(targetArray.name));
+                String targetIndex = Integer.toString(targetArray.length);
+
+                // Ensure types match before assignment
+                if (getVarType(targetArray.name) == value.type) {
+                    LLVMGenerator.getPointerToArrayElement(targetId, targetSize, targetIndex, value.type);
+                    LLVMGenerator.assignVal("%" + (LLVMGenerator.reg - 1), value.name, value.type);
+                } else if (value.type == VarType.VARIABLE && getVarType(value.name) == getVarType(targetArray.name)) {
+                    if (getArrayLength(value.name) != -1) {
+                        String valueId = getVarRegister(value.name);
+                        String valueSize = Integer.toString(getArrayLength(value.name));
+                        String valueIndex = Integer.toString(value.length);
+
+                        loadArrayIndex(valueId, valueSize, valueIndex, getVarType(targetArray.name));
+                        String register = "%" + (LLVMGenerator.reg - 1);
+                        LLVMGenerator.getPointerToArrayElement(targetId, targetSize, targetIndex, getVarType(targetArray.name));
+                        LLVMGenerator.assignVal("%" + (LLVMGenerator.reg - 1), register, getVarType(targetArray.name));
+                    } else {
+                        String valueId = loadValue(value);
+                        LLVMGenerator.getPointerToArrayElement(targetId, targetSize, targetIndex, getVarType(targetArray.name));
+                        LLVMGenerator.assignVal("%" + (LLVMGenerator.reg - 1), valueId, getVarType(targetArray.name));
+                    }
+                }
+            } else {
+                // Assignment from array element to a variable
+                String varName = ctx.ID().getText();
+                Value arrayValue = stack.pop();
+                String arrayId = getVarRegister(arrayValue.name);
+                String arraySize = Integer.toString(getArrayLength(arrayValue.name));
+                String arrayIndex = Integer.toString(arrayValue.length);
+
+                // Ensure type compatibility
+                if (arrayValue.type == getVarType(varName)) {
+                    if (arrayValue.length >= 0 && arrayValue.length < getArrayLength(arrayValue.name)) {
+                        LLVMGenerator.getPointerToArrayElement(arrayId, arraySize, arrayIndex, arrayValue.type);
+                        LLVMGenerator.loadVariable("%" + (LLVMGenerator.reg - 1), arrayValue.type);
+                        LLVMGenerator.assignVal(getVarRegister(varName), "%" + (LLVMGenerator.reg - 1), arrayValue.type);
+                    }
+                } else {
+                    error(ctx.getStart().getLine(), "Type mismatch");
+                }
             }
-        }else {
+        } else {
+            // Handle variable assignment
             String varName = ctx.ID().getText();
             if (variableExists(varName)) {
                 Value value = stack.pop();
                 VarType varType = getVarType(varName);
 
+                // Match types for assignment
                 if (value.type == varType) {
-                    LLVMGenerator.assignVal(getVarRegister(varName), value.name, varType);
+                    if (value.type == VarType.STRING) {
+                        setVarLength(varName, value.length);
+                        LLVMGenerator.initializeStringBuffer(getVarRegister(varName), value.name, value.length);
+                    } else {
+                        LLVMGenerator.assignVal(getVarRegister(varName), value.name, varType);
+                    }
                 } else if (value.type == VarType.VARIABLE) {
-                    loadValue(value);
-                    LLVMGenerator.assignVal(getVarRegister(varName), "%" + (LLVMGenerator.reg - 1), varType);
+                    if (getArrayLength(value.name) != -1 && getVarType(value.name) != VarType.STRING) {
+                        if (value.length >= 0 && value.length < getArrayLength(value.name)) {
+                            loadArrayIndex(getVarRegister(value.name), Integer.toString(getArrayLength(value.name)), Integer.toString(value.length), varType);
+                        }
+                        LLVMGenerator.assignVal(getVarRegister(varName), "%" + (LLVMGenerator.reg - 1), varType);
+                    } else if (getVarType(value.name) == VarType.STRING) {
+                        setVarLength(varName, value.length);
+                        LLVMGenerator.copyStringBuffer(getVarRegister(value.name), getVarRegister(varName));
+                    } else {
+                        loadValue(value);
+                        LLVMGenerator.assignVal(getVarRegister(varName), "%" + (LLVMGenerator.reg - 1), varType);
+                    }
                 } else {
                     error(ctx.getStart().getLine(), "Cannot assign " + value.type + " to " + varType);
                 }
@@ -458,24 +536,72 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
                         }
                     }
                 } else {
-                    LLVMGenerator.declareVariable(declaredType);
-                    String register = "%" + (LLVMGenerator.reg - 1);
-                    addVariable(variableName, new Value(register, declaredType));
+                    if (declaredType == VarType.STRING){
+                        int length = 0;
+                        String literal = "";
 
-                    if (ctx.expression() != null) {
-                        Value value = stack.pop();
-                        if (value.type == VarType.VARIABLE) {
-                            VarType valueType = getVarType(value.name);
-                            if (declaredType == valueType) {
-                                loadValue(value);
-                                LLVMGenerator.assignVal(register, "%" + (LLVMGenerator.reg - 1), valueType);
+                        LLVMGenerator.declareString();
+                        String register = "%" + (LLVMGenerator.reg - 1);
+                        //  there is only declaration NO ASSIGNMENT
+                        if (ctx.expression() == null) {
+                            LLVMGenerator.declareStringLiteral("", length);
+                            literal = "@.str."+(LLVMGenerator.header_reg-1);
+                            //  Add string to scope
+                            addVariable(variableName, new Value(register, declaredType, length));
+                            //  Initialize string buffor
+                            LLVMGenerator.initializeStringBuffer(register, literal, length);
+                        }else {
+                            //  there is assignment
+                            if (stack.size() == 3) {
+                                //  this means we probably have string concatenation
+
+                            }
+                            else if (stack.size() > 3) {
+                                error(ctx.getStart().getLine(), "Invalid number of arguments for string concatenation");
+                            }
+
+                            Value value = stack.pop();
+                            if (value.type == VarType.STRING) {
+                                literal = "@.str."+(LLVMGenerator.header_reg-1);
+                                length = value.length;
+                                //  Add string to scope
+                                addVariable(variableName, new Value(register, declaredType, length));
+                                //  Initialize string buffor
+                                LLVMGenerator.initializeStringBuffer(register, literal, length);
+
+                            } else if (value.type == VarType.VARIABLE && getVarType(value.name) == VarType.STRING) {
+                                //  We can just copy entire buffer
+                                LLVMGenerator.copyStringBuffer(getVarRegister(value.name), register);
+                                //  change length
+                                length = getArrayLength(value.name);
+                                //  Add string to scope
+                                addVariable(variableName, new Value(register, declaredType, length));
+                            }
+                            else {
+                                error(ctx.getStart().getLine(), "Type mismatch in string assignment");
+                            }
+                        }
+
+                    }else {
+                        LLVMGenerator.declareVariable(declaredType);
+                        String register = "%" + (LLVMGenerator.reg - 1);
+                        addVariable(variableName, new Value(register, declaredType));
+
+                        if (ctx.expression() != null) {
+                            Value value = stack.pop();
+                            if (value.type == VarType.VARIABLE) {
+                                VarType valueType = getVarType(value.name);
+                                if (declaredType == valueType) {
+                                    loadValue(value);
+                                    LLVMGenerator.assignVal(register, "%" + (LLVMGenerator.reg - 1), valueType);
+                                } else {
+                                    error(ctx.getStart().getLine(), "Type mismatch in assignment");
+                                }
+                            } else if (value.type == declaredType) {
+                                LLVMGenerator.assignVal(register, value.name, declaredType);
                             } else {
                                 error(ctx.getStart().getLine(), "Type mismatch in assignment");
                             }
-                        } else if (value.type == declaredType) {
-                            LLVMGenerator.assignVal(register, value.name, declaredType);
-                        } else {
-                            error(ctx.getStart().getLine(), "Type mismatch in assignment");
                         }
                     }
                 }
@@ -594,8 +720,21 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
             String variableName = ctx.ID().getText();
 
             if (variableExists(variableName)) {
-                VarType variableType = getVarType(variableName);    //  REFACTOR
-                LLVMGenerator.printfVal(getVarRegister(variableName), variableType);
+                // Check if variable is an array
+                if (getArrayLength(variableName) != -1 && getVarType(variableName) != VarType.STRING) {
+                    String id = getVarRegister(variableName);
+                    // loop for all elements in the array
+                    for (int i = 0; i < getArrayLength(variableName); i++) {
+                        //  Repeat cycle -> load array element -> print -> space -> next element
+                        LLVMGenerator.getPointerToArrayElement(id, Integer.toString(getArrayLength(variableName)), Integer.toString(i), getVarType(variableName));
+                        LLVMGenerator.printfVal("%" + (LLVMGenerator.reg - 1), getVarType(variableName));
+                        //LLVMGenerator.printSpace();
+                    }
+                } else {
+                    VarType variableType = getVarType(variableName);
+                    LLVMGenerator.printfVal(getVarRegister(variableName), variableType);
+                }
+
             } else {
                 error(ctx.getStart().getLine(), "Variable " + variableName + " is not declared");
             }
@@ -605,14 +744,32 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
 
     @Override
     public void exitReadStatement(TODOLangParser.ReadStatementContext ctx) {
-        String variableName = ctx.ID().getText();
+        if (ctx.arrayAccess() != null) {
 
-        if (variableExists(variableName)) {
-            VarType variableType = getVarType(variableName);    //  REFACTOR
-            LLVMGenerator.scanfVar(getVarRegister(variableName), variableType);
-        } else {
-            error(ctx.getStart().getLine(), "Variable " + variableName + " is not declared");
+            Value arrayValue = stack.pop();
+            if (variableExists(arrayValue.name)) {
+                String id = getVarRegister(arrayValue.name);
+                String size = Integer.toString(getArrayLength(arrayValue.name));
+                String index = Integer.toString(arrayValue.length);
+                if (getArrayLength(arrayValue.name) < arrayValue.length) {
+                    error(ctx.getStart().getLine(), "Array out of bounds.");
+                }
+                LLVMGenerator.getPointerToArrayElement(id, size, index, getVarType(arrayValue.name));
+                LLVMGenerator.scanfVar("%" + (LLVMGenerator.reg - 1), getVarType(arrayValue.name));
+            }else {
+                error(ctx.getStart().getLine(), "Array " + arrayValue.name + " is not declared");
+            }
+        }else {
+            String variableName = ctx.ID().getText();
+
+            if (variableExists(variableName)) {
+                VarType variableType = getVarType(variableName);
+                LLVMGenerator.scanfVar(getVarRegister(variableName), variableType);
+            } else {
+                error(ctx.getStart().getLine(), "Variable " + variableName + " is not declared");
+            }
         }
+
     }
 
     @Override
@@ -677,11 +834,15 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
             case INT -> generateAddCode(v1, v2, VarType.INT);
             case DOUBLE -> generateAddCode(v1, v2, VarType.DOUBLE);
             case FLOAT32 -> generateAddCode(v1, v2, VarType.FLOAT32);
+            case STRING -> generateAddCode(v1, v2, VarType.STRING);
             default -> error(ctx.getStart().getLine(), "Invalid types for addition");
         }
     }
 
     private void generateAddCode(Value v1, Value v2, VarType type){
+        if (type == VarType.STRING) {
+            return;
+        }
         String reg1 = loadValue(v1);
         String reg2 = loadValue(v2);
         LLVMGenerator.addVal(reg1, reg2, type);
