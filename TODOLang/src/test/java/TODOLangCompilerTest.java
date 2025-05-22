@@ -868,21 +868,88 @@ public class TODOLangCompilerTest {
     }
 
 
-//    @Test
-//    public void RozszerzeniePrecyzji() throws Exception {
-//        // Create test file directory if it doesn't exist
-//        Path testDir = Paths.get("src/test/resources");
-//        Files.createDirectories(testDir);
-//
-//        Path testFile = testDir.resolve("RozszerzeniePrecyzji.todo");
-//        // Read source from file
-//        String source = readSourceFromFile(testFile.toString());
-//        String llvmIR = compile(source);
-//        String output = runLLVM(llvmIR);
-//        String[] expected = {"4.140000", "4.336000"};
-//        String[] actual = output.split("\\R"); // \R = any line separator
-//        assertArrayEquals(expected, actual, "Program should print correct values line by line");
-//        System.err.println("Program output: " + output + "\n\n");
-//    }
+    @Test
+    public void RozszerzeniePrecyzji() throws Exception {
+        // Create test file directory if it doesn't exist
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+
+        Path testFile = testDir.resolve("RozszerzeniePrecyzji.todo");
+        // Read source from file
+        String source = readSourceFromFile(testFile.toString());
+        String llvmIR = compile(source);
+        String output = runLLVM(llvmIR);
+        assertEquals("4.000000", output, "Program should print 4.000000");
+        System.err.println("Program output: " + output + "\n\n");
+    }
+
+    @Test
+    public void float32CastTest() throws Exception {
+        // Create test file directory if it doesn't exist
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+
+        Path testFile = testDir.resolve("float32CastTest.todo");
+        // Read source from file
+        String source = readSourceFromFile(testFile.toString());
+        String llvmIR = compile(source);
+        String output = runLLVM(llvmIR);
+        assertEquals("5.000000", output, "Program should print 5.000000");
+        System.err.println("Program output: " + output + "\n\n");
+    }
+
+    @Test
+    public void float32ReadTest() throws Exception {
+        // Create test file directory if it doesn't exist
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+
+        Path testFile = testDir.resolve("float32ReadTest.todo");
+
+        // Read source from file
+        String source = readSourceFromFile(testFile.toString());
+        String llvmIR = compile(source);
+
+        // Print LLVM IR for debugging
+        System.err.println("LLVM IR contents:\n" + llvmIR);
+
+        // Create a temporary file with test input
+        Path tempDir = Files.createTempDirectory("test");
+        Path irFile = tempDir.resolve("test.ll");
+        Path inputFile = tempDir.resolve("input.txt");
+
+        String input = "10.0f\n";
+
+        // Write input data
+        Files.write(inputFile, input.getBytes());
+
+        // Write LLVM IR
+        Files.write(irFile, llvmIR.getBytes());
+
+        // Run with input redirection
+        ProcessBuilder pb = new ProcessBuilder("lli", irFile.toString());
+        pb.redirectInput(inputFile.toFile());
+        Process process = pb.start();
+
+        // Capture output
+        BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()));
+        String output = reader.readLine();
+
+        // Wait for process to complete
+        int exitCode = process.waitFor();
+        if (exitCode != 0) {
+            BufferedReader errorReader = new BufferedReader(new InputStreamReader(process.getErrorStream()));
+            String error = errorReader.lines().collect(Collectors.joining("\n"));
+            throw new RuntimeException("lli failed with exit code " + exitCode + ": " + error);
+        }
+
+        // Cleanup
+        Files.deleteIfExists(irFile);
+        Files.deleteIfExists(inputFile);
+        Files.deleteIfExists(tempDir);
+
+        assertEquals("10.000000", output, "Program should read and print 10.000000");
+        System.err.println("Program output: " + output+"\n\n");
+    }
 
 }

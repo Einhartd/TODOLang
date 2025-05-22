@@ -695,6 +695,9 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
                 // Load bool variable and cast to double
                 LLVMGenerator.zext_bool_to_double(loadValue(value));
                 stack.push(new Value("%" + (LLVMGenerator.reg - 1), VarType.DOUBLE));
+            } else if (sourceType == VarType.DOUBLE && targetType == VarType.FLOAT32) {
+                LLVMGenerator.fptrunc(loadValue(value));
+                stack.push(new Value("%" + (LLVMGenerator.reg - 1), VarType.FLOAT32));
             }
         } else {
             error(ctx.getStart().getLine(), "Cannot cast this value");

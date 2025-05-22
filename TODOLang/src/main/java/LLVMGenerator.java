@@ -188,9 +188,11 @@ class LLVMGenerator{
             break;
          case FLOAT32:
             loadVariable(id, type);
-            valType = "float";
+            valType = "double";
             strp = "@strpf";
-            loadedValueRegister = "%"+(reg-1);
+            main_text += "%"+reg+" = fpext float %"+(reg-1)+" to double\n";
+            loadedValueRegister = "%"+reg;
+            reg++;
             break;
          case BOOL:
             loadVariable(id, type);
@@ -512,6 +514,16 @@ class LLVMGenerator{
       sitofp(register);
    }
 
+   static void fpext(String id){
+      main_text += "%"+reg+" = fpext float "+id+" to double\n";
+      reg++;
+   }
+
+   static void fptrunc(String id){
+      main_text += "%"+reg+" = fptrunc double "+id+" to float\n";
+      reg++;
+   }
+
 
    //Dodanie funkcjonalności z naszej gramatyki, których wcześniej nie wyłapałem
    //badź jeszcze ich nie było
@@ -529,6 +541,10 @@ class LLVMGenerator{
          case DOUBLE:
             size = "4";
             str = "@strsd";
+            break;
+         case FLOAT32:
+            size = "3";
+            str = "@strpf";  // Nowy format specifier dla float
             break;
          case BOOL:
             size = "3";

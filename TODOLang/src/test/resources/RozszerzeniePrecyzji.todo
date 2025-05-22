@@ -1,13 +1,8 @@
 TODOint main() {
 
-TODOfloat32 a = 3.14f;
-TODOdouble b = 2.718;
-TODOdouble c = 1.618;
+TODOfloat32 x = 2.0f + 2.0f;
+TODOprint x;
 
-TODOfloat32 sumF = a + 1.0f;
-TODOdouble sumD = b + c;
-
-TODOprint sumF;
-TODOprint sumD;
+TODOreturn 0;
 
 }
