@@ -640,6 +640,44 @@ class LLVMGenerator{
       reg++;
    }
 
+   // Definicja struktury - zapis do header_text
+   static void defineStruct(String structName, List<VarType> fieldTypes) {
+      StringBuilder sb = new StringBuilder();
+      sb.append("%struct.").append(structName).append(" = type { ");
+      for (int i = 0; i < fieldTypes.size(); i++) {
+         sb.append(toLLVMType(fieldTypes.get(i)));
+         if (i < fieldTypes.size() - 1) {
+            sb.append(", ");
+         }
+      }
+      sb.append(" }\n");
+      header_text += sb.toString();
+   }
+
+   // Konwersja VarType na LLVM typ
+   private static String toLLVMType(VarType type) {
+      return switch (type) {
+         case INT -> "i32";
+         case DOUBLE -> "double";
+         case FLOAT32 -> "float";
+         case BOOL -> "i1";
+         case VOID -> throw new IllegalArgumentException("Void type nie powinien być w strukturze");
+         default -> throw new IllegalArgumentException("Unknown type: " + type);
+      };
+   }
+
+   // Alokacja zmiennej typu struktura w main_text
+   static void declareStructVariable(String structName) {
+      main_text += "%" + reg + " = alloca %struct." + structName + "\n";
+      reg++;
+   }
+
+   // Pobranie wskaźnika do pola struktury (getelementptr)
+   static void getPointerToStructField(String regName, String structName, int fieldIndex) {
+      main_text += "%" + reg + " = getelementptr %struct." + structName + ", %struct." + structName + "* " + regName + ", i32 0, i32 " + fieldIndex + "\n";
+      reg++;
+   }
+
    // reset (used for tests)
    static void reset() {
       header_text = "";
