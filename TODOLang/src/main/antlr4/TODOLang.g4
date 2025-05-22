@@ -97,7 +97,8 @@ readStatement
 
 // Assignment - sets a variable or array element to the value of an expression
 assignment
-    : (ID | arrayAccess) '=' expression ';'
+    : structAccess '=' expression ';'
+    | (ID | arrayAccess) '=' expression ';'
     ;
 
 // Array access expression (only simple numeric indexing)
@@ -122,6 +123,9 @@ declaration
     | type ID ('=' expression)? ';'
 //    | ID ID '=' structInitializer ';'
     ;
+
+structDeclaration : 'struct' ID '{' structField+ '}' ';' ;
+structField       : type ID ';' ;
 
 // If statement with optional else
 conditional
