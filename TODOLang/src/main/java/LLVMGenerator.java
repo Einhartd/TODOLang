@@ -19,6 +19,7 @@ class LLVMGenerator{
    static String main_text = "";
    static int reg = 1;
    static int header_reg = 1;
+   static String currentFunctionName = "";
 
    // used for breakers
    static int br = 0;
@@ -70,6 +71,7 @@ class LLVMGenerator{
 
    //  Start of function declaration
    static void defineFunc(String id, VarType type){
+      currentFunctionName = id;
       String definedType = "";
       switch (type) {
          case INT -> definedType = "i32";
@@ -102,6 +104,11 @@ class LLVMGenerator{
    }
 
    static void ret(VarType type, String id){
+      if ("@main".equals(currentFunctionName)) {
+         main_text += "ret i32 0\n";  // zamiast ret sum
+         return;
+      }
+
       String retType = "";
       switch (type){
          case INT -> retType = "i32";

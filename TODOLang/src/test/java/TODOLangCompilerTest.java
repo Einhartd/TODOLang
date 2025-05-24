@@ -952,4 +952,56 @@ public class TODOLangCompilerTest {
         System.err.println("Program output: " + output+"\n\n");
     }
 
+    @Test
+    public void structBasicAssignmentTest() throws Exception {
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+        Path testFile = testDir.resolve("structBasicAssignmentTest.todo");
+
+        String source = readSourceFromFile(testFile.toString());
+        String llvmIR = compile(source);
+        String output = runLLVM(llvmIR);
+        assertEquals("15", output, "Program should print 15");
+        System.err.println("Program output: " + output + "\n\n");
+    }
+
+    @Test
+    public void structMultipleFieldsTest() throws Exception {
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+        Path testFile = testDir.resolve("structMultipleFieldsTest.todo");
+
+        String source = readSourceFromFile(testFile.toString());
+        String llvmIR = compile(source);
+        String output = runLLVM(llvmIR);
+        assertEquals("3", output, "Program should print 3");
+        System.err.println("Program output: " + output + "\n\n");
+    }
+
+    @Test
+    public void structFieldOverrideTest() throws Exception {
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+        Path testFile = testDir.resolve("structFieldOverrideTest.todo");
+
+        String source = readSourceFromFile(testFile.toString());
+        String llvmIR = compile(source);
+        String output = runLLVM(llvmIR);
+        assertEquals("7", output, "Program should print 7");
+        System.err.println("Program output: " + output + "\n\n");
+    }
+
+    @Test
+    public void structPrintFieldsTest() throws Exception {
+        Path testDir = Paths.get("src/test/resources");
+        Files.createDirectories(testDir);
+        Path testFile = testDir.resolve("structPrintFieldsTest.todo");
+
+        String source = readSourceFromFile(testFile.toString());
+        String llvmIR = compile(source);
+        String output = runLLVM(llvmIR);
+        assertEquals("1020", output.replaceAll("[^0-9]", ""), "Program should print 10 and 20");
+        System.err.println("Program output: " + output + "\n\n");
+    }
+
 }

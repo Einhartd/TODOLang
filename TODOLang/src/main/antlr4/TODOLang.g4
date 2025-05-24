@@ -20,18 +20,19 @@ statement
     | conditional       // If statement
     | loop
     | functionDeclaration
-    | structureDeclaration
+//    | structureDeclaration
+    | structDeclaration
     | classDeclaration
     ;
 
-// Structures and classes
-structureDeclaration
-    : STRUCT ID '{' structMember* '}' ';'
-    ;
-
-structMember
-    : typeSpecifier ID ';'
-    ;
+//// Structures and classes
+//structureDeclaration
+//    : STRUCT ID '{' structMember* '}' ';'
+//    ;
+//
+//structMember
+//    : typeSpecifier ID ';'
+//    ;
 
 classDeclaration
     : CLASS ID '{' classMember* '}' ';'
@@ -87,7 +88,7 @@ loopCondition
 
 // Print statement - outputs an expression value or variable
 printStatement
-    : PRINT (ID | arrayAccess | STRING_LITERAL | expression) ';'
+    : PRINT (ID | arrayAccess | structAccess | STRING_LITERAL | expression) ';'
     ;
 
 // Read statement - reads a value into a variable

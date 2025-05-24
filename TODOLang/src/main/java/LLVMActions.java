@@ -321,6 +321,14 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
             typeStack.push(VarType.FLOAT32);
         } else if (ctx.STRING_TYPE() != null){
             typeStack.push(VarType.STRING);
+        } else if (ctx.ID() != null) {
+            String typeName = ctx.ID().getText();
+            if (structDefs.containsKey(typeName)) {
+                // Sygnalizujemy strukturę — typ null, ale tekst jest zachowany
+                typeStack.push(null);
+            } else {
+                error(ctx.getStart().getLine(), "Unknown type: " + typeName);
+            }
         } else {
             error(ctx.getStart().getLine(), "incorrect type");
         }
@@ -332,7 +340,7 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
      */
     @Override
     public void exitPrimary(TODOLangParser.PrimaryContext ctx) {
-        if (ctx.arrayAccess() != null || ctx.getChildCount() != 1 || ctx.functionCall() != null) {
+        if (ctx.arrayAccess() != null || ctx.getChildCount() != 1 || ctx.functionCall() != null || ctx.structAccess() != null) {
             return; // No action needed for array access, multiple children, or function calls
         }
 
@@ -415,7 +423,14 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
 
             LLVMGenerator.getPointerToStructField(structVar.name, structVar.structName, fieldIndex);
             String ptr = "%" + (LLVMGenerator.reg - 1);
-            LLVMGenerator.assignVal(ptr, value.name, fieldType);
+
+            // Jeśli przypisujemy zmienną, załaduj jej wartość
+            if (value.type == VarType.VARIABLE) {
+                String valueReg = loadValue(value);  // To wykona load
+                LLVMGenerator.assignVal(ptr, valueReg, fieldType);
+            } else {
+                LLVMGenerator.assignVal(ptr, value.name, fieldType);
+            }
             return;
         }
 
@@ -564,6 +579,16 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
             }
         } else { // Local variable declaration
             if (!variableExistsInScope(variableName)) {
+
+                if (declaredType == null && structDefs.containsKey(ctx.type().getText())) {
+                    String structName = ctx.type().getText();
+                    LLVMGenerator.declareStructVariable(structName);
+                    String register = "%" + (LLVMGenerator.reg - 1);
+                    Value v = new Value(register, VarType.VARIABLE);
+                    v.structName = structName;
+                    addVariable(variableName, v);
+                    return;
+                }
 
                 if (ctx.NUMBER() != null) {
                     int numValues = Integer.parseInt(ctx.NUMBER().getText());
@@ -766,6 +791,32 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
 
     @Override
     public void exitPrintStatement(TODOLangParser.PrintStatementContext ctx) {
+        if (ctx.structAccess() != null) {
+            String varName   = ctx.structAccess().ID(0).getText();
+            String fieldName = ctx.structAccess().ID(1).getText();
+
+            if (!variableExists(varName)) {
+                error(ctx.getStart().getLine(), "Zmienna " + varName + " nie istnieje");
+                return;
+            }
+            Value structVar = getVariable(varName);
+            if (structVar.structName == null) {
+                error(ctx.getStart().getLine(), "Zmienna " + varName + " nie jest strukturą");
+                return;
+            }
+
+            int fieldIndex = getStructFieldIndex(structVar.structName, fieldName);
+            VarType fieldType = structDefs.get(structVar.structName).get(fieldIndex);
+
+            //  ➡️ getelementptr => ptr
+            LLVMGenerator.getPointerToStructField(structVar.name, structVar.structName, fieldIndex);
+            String ptr = "%" + (LLVMGenerator.reg - 1);
+
+            //  ➡️ bezpośrednio printfVal(ptr, type), on zrobi load ptr
+            LLVMGenerator.printfVal(ptr, fieldType);
+            return;
+        }
+
         if (ctx.arrayAccess() != null) {
             Value arrayValue = stack.pop();
             if (variableExists(arrayValue.name)) {
