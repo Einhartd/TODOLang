@@ -32,7 +32,9 @@ class Value{
         this.type = type;
         this.length = -1;   //  This means variable is not an array
     }
-    
+
+    public String structName = null;
+
     //  init with length
     public Value(String name, VarType type, int length){
         this.name = name;
@@ -54,6 +56,10 @@ class functionValue{
 }
 
 public class LLVMActions extends TODOLangBaseListener implements ParseTreeListener {
+
+    // Mapa przechowująca definicje struktur (nazwa -> lista typów pól)
+    HashMap<String, List<VarType>> structDefs = new HashMap<>();
+    HashMap<String, List<String>> structFieldNames = new HashMap<>();
 
     //  Handles scopes
     List<HashMap<String, Value>> scope = new ArrayList<>();
@@ -149,6 +155,30 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
         return scope.get(scope.size() - 1).containsKey(varName);
     }
 
+    public int getStructFieldIndex(String structName, String fieldName) {
+        List<String> fields = structFieldNames.get(structName);
+        if (fields == null) {
+            error(0, "Struktura '" + structName + "' nie została zdefiniowana");
+            return -1;
+        }
+        for (int i = 0; i < fields.size(); i++) {
+            if (fields.get(i).equals(fieldName)) {
+                return i;
+            }
+        }
+        error(0, "Pole '" + fieldName + "' nie istnieje w strukturze '" + structName + "'");
+        return -1;
+    }
+
+    public Value getVariable(String varName) {
+        for (int i = scope.size() - 1; i >= 0; i--) {
+            if (scope.get(i).containsKey(varName)) {
+                return scope.get(i).get(varName);
+            }
+        }
+        error(0, "Zmienna '" + varName + "' nie została zadeklarowana");
+        return null;
+    }
 
     // CODE TO HANDLE TYPE CHECKING OF TWO VALUES
     // method used to check types of two values (used in arithmetic)
@@ -359,6 +389,36 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
      */
     @Override
     public void exitAssignment(TODOLangParser.AssignmentContext ctx) {
+        if (ctx.structAccess() != null) {
+            Value value = stack.pop();
+            String varName = ctx.structAccess().ID(0).getText();
+            String fieldName = ctx.structAccess().ID(1).getText();
+
+            if (!variableExists(varName)) {
+                error(ctx.getStart().getLine(), "Zmienna " + varName + " nie istnieje");
+                return;
+            }
+
+            Value structVar = getVariable(varName);
+            if (structVar.structName == null) {
+                error(ctx.getStart().getLine(), "Zmienna " + varName + " nie jest strukturą");
+                return;
+            }
+
+            int fieldIndex = getStructFieldIndex(structVar.structName, fieldName);
+            VarType fieldType = structDefs.get(structVar.structName).get(fieldIndex);
+
+            if (value.type != fieldType) {
+                error(ctx.getStart().getLine(), "Niepoprawny typ przypisania do pola struktury");
+                return;
+            }
+
+            LLVMGenerator.getPointerToStructField(structVar.name, structVar.structName, fieldIndex);
+            String ptr = "%" + (LLVMGenerator.reg - 1);
+            LLVMGenerator.assignVal(ptr, value.name, fieldType);
+            return;
+        }
+
         // Handle array access assignment
         if (ctx.arrayAccess() != null) {
             // Assignment to array element without variable name
@@ -1491,7 +1551,49 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
         stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.BOOL));
     }
 
+    @Override
+    public void exitStructDeclaration(TODOLangParser.StructDeclarationContext ctx) {
+        String structName = ctx.ID().getText();
+        List<VarType> fieldTypes = new ArrayList<>();
+        List<String> fieldNames = new ArrayList<>();
 
+        for (TODOLangParser.StructFieldContext field : ctx.structField()) {
+            VarType type = typeStack.pop();
+            String name = field.ID().getText();
+            fieldTypes.add(type);
+            fieldNames.add(name);
+        }
+
+        structDefs.put(structName, fieldTypes);
+        structFieldNames.put(structName, fieldNames);
+        LLVMGenerator.defineStruct(structName, fieldTypes);
+    }
+
+
+    @Override
+    public void exitStructAccess(TODOLangParser.StructAccessContext ctx) {
+        String varName = ctx.ID(0).getText();  // np. p
+        String fieldName = ctx.ID(1).getText(); // np. y
+
+        if (!variableExists(varName)) {
+            error(ctx.getStart().getLine(), "Zmienna " + varName + " nie istnieje");
+            return;
+        }
+
+        Value structVar = getVariable(varName);
+        if (structVar.structName == null) {
+            error(ctx.getStart().getLine(), "Zmienna " + varName + " nie jest strukturą");
+            return;
+        }
+
+        int fieldIndex = getStructFieldIndex(structVar.structName, fieldName);
+        VarType fieldType = structDefs.get(structVar.structName).get(fieldIndex);
+
+        LLVMGenerator.getPointerToStructField(structVar.name, structVar.structName, fieldIndex);
+        String fieldPtr = "%" + (LLVMGenerator.reg - 1);
+        LLVMGenerator.loadVariable(fieldPtr, fieldType);
+        stack.push(new Value("%" + (LLVMGenerator.reg - 1), fieldType));
+    }
 
 //  END OF CLASS
 }
