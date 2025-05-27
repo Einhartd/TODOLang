@@ -85,23 +85,41 @@ class LLVMGenerator{
    }
 
    static void addFuncParams(List<Value> args){
-      String argType = "";
+      String argType;
       main_text += "(";
       for(int i = 0; i < args.size(); i++){
          switch (args.get(i).type) {
-            case INT -> argType = "i32";
-            case DOUBLE -> argType = "double";
-            case BOOL -> argType = "i1";
-            case FLOAT32 -> argType = "float";
-            default -> throw new IllegalArgumentException("Unknown type: " + args.get(i).type);
+            case INT:
+               argType = "i32";
+               break;
+            case DOUBLE:
+               argType = "double";
+               break;
+            case BOOL:
+               argType = "i1";
+               break;
+            case FLOAT32:
+               argType = "float";
+               break;
+            case STRING:
+               // jeśli traktujesz stringi jako wskaźnik na buffer
+               argType = "ptr";
+               break;
+            case VARIABLE:
+               // obiekt klasy/struktury — przekazujemy jako wskaźnik
+               argType = "ptr";
+               break;
+            default:
+               throw new IllegalArgumentException("Unknown type: " + args.get(i).type);
          }
-         main_text += argType+" "+args.get(i).name;
+         main_text += argType + " " + args.get(i).name;
          if(i != args.size() - 1){
             main_text += ", ";
          }
       }
       main_text += ") nounwind{\n";
    }
+
 
    static void ret(VarType type, String id){
       if ("@main".equals(currentFunctionName)) {
@@ -130,19 +148,19 @@ class LLVMGenerator{
    }
 
    static void condStartIf(String id){
-       // lLvm code for if
-       main_text += "br i1 "+id+", label %true"+br+", label %end"+br+"\n";
-       //   push breaker to stack and set counter (3 for if)
-       breakers.push(new Breaker(String.valueOf(br), 3));
-       br++;
+      // lLvm code for if
+      main_text += "br i1 "+id+", label %true"+br+", label %end"+br+"\n";
+      //   push breaker to stack and set counter (3 for if)
+      breakers.push(new Breaker(String.valueOf(br), 3));
+      br++;
    }
 
    static void condStartIfElse(String id){
-       // lLvm code for if-else
-       main_text += "br i1 "+id+", label %true"+br+", label %false"+br+"\n";
-       //   push breaker to stack and set counter (5 for if-else)
-       breakers.push(new Breaker(String.valueOf(br), 5));
-       br++;
+      // lLvm code for if-else
+      main_text += "br i1 "+id+", label %true"+br+", label %false"+br+"\n";
+      //   push breaker to stack and set counter (5 for if-else)
+      breakers.push(new Breaker(String.valueOf(br), 5));
+      br++;
    }
 
    static void startSection(String text){
@@ -155,10 +173,10 @@ class LLVMGenerator{
    }
 
    static void breakSectionLoop(String text){
-       main_text += "br label %"+text+br+"\n";
-       //   init breaker for loops
-       breakers.push(new Breaker(String.valueOf(br), 5));
-       br++;
+      main_text += "br label %"+text+br+"\n";
+      //   init breaker for loops
+      breakers.push(new Breaker(String.valueOf(br), 5));
+      br++;
    }
 
    static void condBreakLoop(String cmpReg){
@@ -246,6 +264,7 @@ class LLVMGenerator{
          case DOUBLE -> llvmType = "double";
          case BOOL -> llvmType = "i1";
          case FLOAT32 -> llvmType = "float";
+         case VARIABLE-> llvmType = "ptr";    // alokacja wskaźnika dla obiektów/this
          default -> throw new IllegalArgumentException("Unknown type: " + type);
       }
       main_text += "%"+reg+" = alloca "+llvmType+"\n";
@@ -709,7 +728,7 @@ class LLVMGenerator{
       text += header_text;
       text += main_text;
 
-      
+
       return text;
    }
 

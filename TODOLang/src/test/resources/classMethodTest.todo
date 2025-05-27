@@ -1,0 +1,14 @@
+TODOclass Counter {
+    TODOint value;
+
+    TODOvoid increment() {
+        this.value = this.value + 1;
+    }
+};
+
+TODOvoid main() {
+    Counter c = new Counter();
+    c.value = 5;
+    c.increment();
+    TODOprint c.value;
+}

@@ -12,7 +12,8 @@ program
 
 // Different types of statements supported by the language
 statement
-    : expression ';'    // Expression statement (with trailing semicolon)
+    : classDeclaration    // Expression statement (with trailing semicolon)
+    | expression ';'
     | declaration       // Variable declaration
     | assignment        // Variable assignment (now includes array assignment)
     | printStatement    // Output statement
@@ -20,28 +21,44 @@ statement
     | conditional       // If statement
     | loop
     | functionDeclaration
-//    | structureDeclaration
     | structDeclaration
-    | classDeclaration
+    | classInstantiation
     ;
 
-//// Structures and classes
-//structureDeclaration
-//    : STRUCT ID '{' structMember* '}' ';'
-//    ;
-//
-//structMember
-//    : typeSpecifier ID ';'
-//    ;
-
+// Deklaracja klasy
 classDeclaration
     : CLASS ID '{' classMember* '}' ';'
     ;
 
+// Członek klasy: pole lub metoda
 classMember
-    : declaration                        // field
-    | functionDeclaration                // method
+    : type ID ';'                      # classField
+    | methodDeclaration                # classMethod
     ;
+
+methodDeclaration
+    : (INTEGER_TYPE
+      | DOUBLE_TYPE
+      | FLOAT32_TYPE
+      | BOOL_TYPE
+      | STRING_TYPE
+      | VOID_TYPE
+      | ID                             // dla zwracania struktury/klasy
+      )
+      ID LPAREN parameterList? RPAREN functionBlock
+    ;
+
+// Tworzenie obiektu klasy
+classInstantiation
+    : ID ID '=' NEW ID '(' ')' ';'
+    ;
+
+// Odwołanie do pola lub metody klasy
+classAccess
+    : ID '.' ID                             # fieldAccess
+    | ID '.' ID '(' argumentList? ')'       # methodCall
+    ;
+
 
 // Function declaration
 functionDeclaration
@@ -122,10 +139,9 @@ typeSpecifier
 declaration
     : type '[' NUMBER ']' ID ('=' arrayInitializer)? ';'  // Array declaration with optional initialization
     | type ID ('=' expression)? ';'
-//    | ID ID '=' structInitializer ';'
     ;
 
-structDeclaration : 'struct' ID '{' structField+ '}' ';' ;
+structDeclaration : STRUCT ID '{' structField+ '}' ';' ;
 structField       : type ID ';' ;
 
 // If statement with optional else
@@ -176,10 +192,6 @@ type
 expression
     : booleanExpr
     ;
-//
-//structInitializer
-//    : '{' expression (',' expression)* '}'
-//    ;
 
 // Boolean operations (AND, OR, XOR) - all at the same precedence level
 booleanExpr
@@ -237,6 +249,7 @@ primary
     | arrayAccess         // Array element access
     | functionCall        // Function call
     | structAccess
+    | classAccess
     | LPAREN expression RPAREN  // Parenthesized expression
     ;
 
@@ -249,9 +262,10 @@ primary
 SINGLE_LINE_COMMENT: '/todo' .*? '\r'? '\n' -> skip;  // Single-line comment
 MULTI_LINE_COMMENT: '/TODO' .*? 'TODO/' -> skip;      // Multi-line comment
 
-// Klasy i struktury
+// struktury
 STRUCT: 'TODOstruct';
 CLASS: 'TODOclass';
+NEW : 'new';
 
 // Type keywords
 INTEGER_TYPE: 'TODOint' ;

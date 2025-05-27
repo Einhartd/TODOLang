@@ -1,4 +1,6 @@
 import org.antlr.v4.runtime.tree.ParseTreeListener;
+import org.antlr.v4.runtime.ParserRuleContext;
+
 
 import java.util.HashMap;
 import java.util.List;
@@ -56,6 +58,16 @@ class functionValue{
 }
 
 public class LLVMActions extends TODOLangBaseListener implements ParseTreeListener {
+
+    // Definicje klas: nazwa → lista typów pól
+    HashMap<String, List<VarType>> classFieldTypes = new HashMap<>();
+    HashMap<String, List<String>> classFieldNames = new HashMap<>();
+
+    // Definicje metod klas: "ClassName.method" → functionValue
+    HashMap<String, functionValue> classMethods = new HashMap<>();
+
+    String currentClassName = null;
+    boolean insideClassMethod = false;
 
     // Mapa przechowująca definicje struktur (nazwa -> lista typów pól)
     HashMap<String, List<VarType>> structDefs = new HashMap<>();
@@ -156,8 +168,16 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
     }
 
     public int getStructFieldIndex(String structName, String fieldName) {
+        // najpierw szukamy w "czysto-strukturalnych" definicjach...
         List<String> fields = structFieldNames.get(structName);
+        // ...jeśli nie ma, to sprawdzamy definicje klas
+        if (fields == null && classFieldNames.containsKey(structName)) {
+            fields = classFieldNames.get(structName);
+        }
         if (fields == null) {
+            System.err.println(">> [DEBUG] Nie znaleziono struktury: " + structName);
+            System.err.println(">> [DEBUG] structDefs: " + structDefs.keySet());
+            System.err.println(">> [DEBUG] classFieldNames: " + classFieldNames.keySet());
             error(0, "Struktura '" + structName + "' nie została zdefiniowana");
             return -1;
         }
@@ -278,6 +298,7 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
 
     @Override
     public void exitProgram(TODOLangParser.ProgramContext ctx) {
+        System.err.println(">> [DEBUG] KONIEC PROGRAMU – liczba statementów: " + ctx.statement().size());
         //  End global scope
         if (!scope.isEmpty()) {
             scope.remove(scope.size() - 1);
@@ -323,9 +344,8 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
             typeStack.push(VarType.STRING);
         } else if (ctx.ID() != null) {
             String typeName = ctx.ID().getText();
-            if (structDefs.containsKey(typeName)) {
-                // Sygnalizujemy strukturę — typ null, ale tekst jest zachowany
-                typeStack.push(null);
+            if (structDefs.containsKey(typeName) || classFieldNames.containsKey(typeName)) {
+                typeStack.push(null);  // typ zdefiniowany poprawnie
             } else {
                 error(ctx.getStart().getLine(), "Unknown type: " + typeName);
             }
@@ -983,88 +1003,88 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
 
     @Override
     public void exitFactor(TODOLangParser.FactorContext ctx) {
-    int numChildren = ctx.getChildCount();
+        int numChildren = ctx.getChildCount();
 
-    if (numChildren > 1) {
-        Stack<Value> tempStack = new Stack<>();
+        if (numChildren > 1) {
+            Stack<Value> tempStack = new Stack<>();
 
-        for (int i = 0; i < numChildren; i++) {
-            tempStack.push(stack.pop());
-        }
+            for (int i = 0; i < numChildren; i++) {
+                tempStack.push(stack.pop());
+            }
 
-        stack.push(tempStack.pop());
+            stack.push(tempStack.pop());
 
-        while (!tempStack.isEmpty()) {
-            Value operator = tempStack.pop();
-            Value operand1 = stack.pop();
-            Value operand2 = tempStack.pop();
+            while (!tempStack.isEmpty()) {
+                Value operator = tempStack.pop();
+                Value operand1 = stack.pop();
+                Value operand2 = tempStack.pop();
 
-            if (operator.type == VarType.SYMBOL) {
-                switch (operator.name) {
-                    case "*":
-                        performMultiplication(operand1, operand2, ctx);
-                        break;
-                    case "/":
-                        performDivision(operand1, operand2, ctx);
-                        break;
-                    default:
-                        error(ctx.getStart().getLine(), "Unknown operator in factor");
-                        break;
+                if (operator.type == VarType.SYMBOL) {
+                    switch (operator.name) {
+                        case "*":
+                            performMultiplication(operand1, operand2, ctx);
+                            break;
+                        case "/":
+                            performDivision(operand1, operand2, ctx);
+                            break;
+                        default:
+                            error(ctx.getStart().getLine(), "Unknown operator in factor");
+                            break;
+                    }
+                } else {
+                    error(ctx.getStart().getLine(), "Expected an operator");
                 }
-            } else {
-                error(ctx.getStart().getLine(), "Expected an operator");
             }
         }
     }
-}
 
     private void performMultiplication(Value v1, Value v2, TODOLangParser.FactorContext ctx) {
-    switch (checkTypes(v1, v2)) {
-        case INT:
-            generateMultiplicationCode(v1, v2, VarType.INT);
-            break;
-        case DOUBLE:
-            generateMultiplicationCode(v1, v2, VarType.DOUBLE);
-            break;
-        case FLOAT32:
-            generateAddCode(v1, v2, VarType.FLOAT32);
-            break;
-        default:
-            error(ctx.getStart().getLine(), "Invalid types for multiplication");
-            break;
+        switch (checkTypes(v1, v2)) {
+            case INT:
+                generateMultiplicationCode(v1, v2, VarType.INT);
+                break;
+            case DOUBLE:
+                generateMultiplicationCode(v1, v2, VarType.DOUBLE);
+                break;
+            case FLOAT32:
+                generateAddCode(v1, v2, VarType.FLOAT32);
+                break;
+            default:
+                error(ctx.getStart().getLine(), "Invalid types for multiplication");
+                break;
+        }
     }
-}
 
     private void performDivision(Value v1, Value v2, TODOLangParser.FactorContext ctx) {
-    switch (checkTypes(v1, v2)) {
-        case INT:
-            generateDivisionCode(v1, v2, VarType.INT);
-            break;
-        case DOUBLE:
-            generateDivisionCode(v1, v2, VarType.DOUBLE);
-            break;
-        case FLOAT32:
-            generateAddCode(v1, v2, VarType.FLOAT32);
-            break;
-        default:
-            error(ctx.getStart().getLine(), "Invalid types for division");
-            break;
+        switch (checkTypes(v1, v2)) {
+            case INT:
+                generateDivisionCode(v1, v2, VarType.INT);
+                break;
+            case DOUBLE:
+                generateDivisionCode(v1, v2, VarType.DOUBLE);
+                break;
+            case FLOAT32:
+                generateAddCode(v1, v2, VarType.FLOAT32);
+                break;
+            default:
+                error(ctx.getStart().getLine(), "Invalid types for division");
+                break;
+        }
     }
-}
 
     private void generateMultiplicationCode(Value v1, Value v2, VarType type) {
-    String reg1 = loadValue(v1);
-    String reg2 = loadValue(v2);
-    LLVMGenerator.multVal(reg1, reg2, type);
-    stack.push(new Value("%" + (LLVMGenerator.reg - 1), type));
-}
+        String reg1 = loadValue(v1);
+        String reg2 = loadValue(v2);
+        LLVMGenerator.multVal(reg1, reg2, type);
+        stack.push(new Value("%" + (LLVMGenerator.reg - 1), type));
+    }
 
     private void generateDivisionCode(Value v1, Value v2, VarType type) {
-    String reg1 = loadValue(v1);
-    String reg2 = loadValue(v2);
-    LLVMGenerator.divVal(reg1, reg2, type);
-    stack.push(new Value("%" + (LLVMGenerator.reg - 1), type));
-}
+        String reg1 = loadValue(v1);
+        String reg2 = loadValue(v2);
+        LLVMGenerator.divVal(reg1, reg2, type);
+        stack.push(new Value("%" + (LLVMGenerator.reg - 1), type));
+    }
 
     @Override
     public void enterComparison(TODOLangParser.ComparisonContext ctx) {
@@ -1227,7 +1247,7 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
         Value value = stack.pop();
         // Get counter (pushed in enterLoop)
         Value counter = stack.peek(); // Use peek instead of pop to keep it on the stack
-        
+
         // Check type
         if (value.type == VarType.INT) {
             // Load counter
@@ -1415,6 +1435,33 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
         }
     }
 
+
+    private Value makeParam(TODOLangParser.TypeContext tc, String paramName) {
+        VarType t;
+        if      (tc.INTEGER_TYPE() != null)  t = VarType.INT;
+        else if (tc.DOUBLE_TYPE()  != null)  t = VarType.DOUBLE;
+        else if (tc.BOOL_TYPE()    != null)  t = VarType.BOOL;
+        else if (tc.FLOAT32_TYPE() != null)  t = VarType.FLOAT32;
+        else if (tc.STRING_TYPE()  != null)  t = VarType.STRING;
+        else if (tc.ID() != null && structDefs.containsKey(tc.ID().getText())) {
+            t = VarType.VARIABLE;
+        } else {
+            error(tc.getStart().getLine(), "Unknown type: " + tc.getText());
+            return null;
+        }
+
+        String reg = "%" + LLVMGenerator.reg++;
+        Value val = new Value(reg, t);
+
+        if (t == VarType.VARIABLE) {
+            val.structName = tc.ID().getText();
+        }
+
+        // dodaj do scope
+        scope.get(scope.size() - 1).put(paramName, val);
+        return val;
+    }
+
     @Override
     public void exitParameter(TODOLangParser.ParameterContext ctx){
         //  Get id of parameter
@@ -1546,6 +1593,7 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
         }
     }
 
+
     //  BOOLEAN OPERATIONS
 
     @Override
@@ -1645,6 +1693,251 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
         LLVMGenerator.loadVariable(fieldPtr, fieldType);
         stack.push(new Value("%" + (LLVMGenerator.reg - 1), fieldType));
     }
+
+    @Override
+    public void exitClassDeclaration(TODOLangParser.ClassDeclarationContext ctx) {
+        String className = ctx.ID().getText();
+        System.err.println(">> [DEBUG] Zdefiniowano klasę: " + className);
+        System.err.println(">> [DEBUG] structDefs: " + structDefs.keySet());
+        System.err.println(">> [DEBUG] classFieldNames: " + classFieldNames.keySet());
+        List<VarType> fieldTypes = new ArrayList<>();
+        List<String> fieldNames = new ArrayList<>();
+
+        for (var member : ctx.classMember()) {
+            if (member instanceof TODOLangParser.ClassFieldContext fieldCtx) {
+                // pola klasy
+                String fieldName = fieldCtx.ID().getText();
+                VarType type = VarType.UNKNOWN;
+                TODOLangParser.TypeContext tc = fieldCtx.type();
+                if      (tc.INTEGER_TYPE() != null) type = VarType.INT;
+                else if (tc.DOUBLE_TYPE()  != null) type = VarType.DOUBLE;
+                else if (tc.BOOL_TYPE()    != null) type = VarType.BOOL;
+                else if (tc.FLOAT32_TYPE() != null) type = VarType.FLOAT32;
+                else if (tc.STRING_TYPE()  != null) type = VarType.STRING;
+                else                                 type = VarType.VARIABLE;
+
+                fieldTypes.add(type);
+                fieldNames.add(fieldName);
+            }
+
+            else if (member instanceof TODOLangParser.ClassMethodContext methodCtx) {
+                TODOLangParser.MethodDeclarationContext m = methodCtx.methodDeclaration();
+
+                // nazwa metody
+                String methodName = m.ID(0).getText(); // bo tylko jedno ID — nazwa
+                String fullMethodName = className + "." + methodName;
+
+                // typy argumentów
+                List<VarType> argTypes = new ArrayList<>();
+                if (m.parameterList() != null) {
+                    for (var param : m.parameterList().parameter()) {
+                        TODOLangParser.TypeContext tctx = param.typeSpecifier().type();
+                        VarType argType = VarType.UNKNOWN;
+                        if      (tctx.INTEGER_TYPE() != null) argType = VarType.INT;
+                        else if (tctx.DOUBLE_TYPE()  != null) argType = VarType.DOUBLE;
+                        else if (tctx.BOOL_TYPE()    != null) argType = VarType.BOOL;
+                        else if (tctx.FLOAT32_TYPE() != null) argType = VarType.FLOAT32;
+                        else if (tctx.STRING_TYPE()  != null) argType = VarType.STRING;
+                        else                                 argType = VarType.VARIABLE;
+                        argTypes.add(argType);
+                    }
+                }
+
+                // typ zwracany
+                VarType returnType = VarType.VOID;
+                if      (m.INTEGER_TYPE() != null) returnType = VarType.INT;
+                else if (m.DOUBLE_TYPE()  != null) returnType = VarType.DOUBLE;
+                else if (m.BOOL_TYPE()    != null) returnType = VarType.BOOL;
+                else if (m.FLOAT32_TYPE() != null) returnType = VarType.FLOAT32;
+                else if (m.STRING_TYPE()  != null) returnType = VarType.STRING;
+                else if (m.VOID_TYPE()    != null) returnType = VarType.VOID;
+                else                                returnType = VarType.VARIABLE;
+
+                classMethods.put(fullMethodName, new functionValue(returnType, argTypes));
+            }
+        }
+
+        classFieldTypes.put(className, fieldTypes);
+        classFieldNames.put(className, fieldNames);
+        LLVMGenerator.defineStruct(className, fieldTypes);
+
+        structDefs.put(className, new ArrayList<>(fieldTypes));
+        structFieldNames.put(className, new ArrayList<>(fieldNames));
+
+        currentClassName = null;
+    }
+
+
+
+    @Override
+    public void exitClassInstantiation(TODOLangParser.ClassInstantiationContext ctx) {
+        String className = ctx.ID(0).getText();  // np. Point
+        String varName   = ctx.ID(1).getText();  // np. p
+
+        if (!classFieldTypes.containsKey(className)) {
+            error(ctx.getStart().getLine(), "Klasa " + className + " nie została zadeklarowana");
+            return;
+        }
+
+        List<VarType> fieldTypes = classFieldTypes.get(className);
+
+        // Obliczamy rozmiar klasy: liczba pól
+        int fieldCount = fieldTypes.size();
+
+        // Generujemy allocę w LLVM
+        LLVMGenerator.declareStructVariable(className);  // analogicznie jak dla struktur
+        String register = "%" + (LLVMGenerator.reg - 1);
+
+        // Tworzymy i zapisujemy zmienną
+        Value v = new Value(register, VarType.VARIABLE);
+        v.structName = className;
+        addVariable(varName, v);
+    }
+
+    @Override
+    public void exitFieldAccess(TODOLangParser.FieldAccessContext ctx) {
+        String instanceName = ctx.ID(0).getText();  // p
+        String fieldName    = ctx.ID(1).getText();  // x
+
+        if (!variableExists(instanceName)) {
+            error(ctx.getStart().getLine(), "Zmienna " + instanceName + " nie istnieje");
+            return;
+        }
+
+        Value object = getVariable(instanceName);
+
+        if (object.structName == null || !classFieldTypes.containsKey(object.structName)) {
+            error(ctx.getStart().getLine(), "Zmienna " + instanceName + " nie jest instancją klasy");
+            return;
+        }
+
+        int fieldIndex = getStructFieldIndex(object.structName, fieldName);
+        VarType fieldType = classFieldTypes.get(object.structName).get(fieldIndex);
+
+        // Wygeneruj dostęp do pola
+        LLVMGenerator.getPointerToStructField(object.name, object.structName, fieldIndex);
+        LLVMGenerator.loadVariable("%" + (LLVMGenerator.reg - 1), fieldType);
+
+        // Wrzuć na stos wartość
+        stack.push(new Value("%" + (LLVMGenerator.reg - 1), fieldType));
+    }
+
+    @Override
+    public void exitMethodCall(TODOLangParser.MethodCallContext ctx) {
+        String instanceName = ctx.ID(0).getText();  // p
+        String methodName   = ctx.ID(1).getText();  // move
+
+        if (!variableExists(instanceName)) {
+            error(ctx.getStart().getLine(), "Zmienna " + instanceName + " nie istnieje");
+            return;
+        }
+
+        Value object = getVariable(instanceName);
+        String className = object.structName;
+
+        if (className == null || !classMethods.containsKey(className + "." + methodName)) {
+            error(ctx.getStart().getLine(), "Metoda " + methodName + " nie istnieje w klasie " + className);
+            return;
+        }
+
+        String fullMethodName = className + "." + methodName;
+        functionValue func = classMethods.get(fullMethodName);
+        List<VarType> expectedArgTypes = func.args;
+        List<Value> args = new ArrayList<>();
+
+        // Załaduj argumenty ze stosu
+        if (ctx.argumentList() != null) {
+            for (int i = expectedArgTypes.size() - 1; i >= 0; i--) {
+                Value arg = stack.pop();
+                VarType expected = expectedArgTypes.get(i);
+                VarType actual = resolveType(arg);
+                if (actual != expected) {
+                    error(ctx.getStart().getLine(), "Niezgodność typów argumentów w metodzie " + methodName);
+                    return;
+                }
+                args.add(0, arg);
+            }
+        }
+
+        // (opcjonalnie) dodaj `this` jako pierwszy argument (jeśli metody klasy go wymagają)
+        // args.add(0, object); // jeśli implementujesz this → wtedy metoda musi mieć typ `ptr` jako pierwszy argument
+
+        LLVMGenerator.callFunction(func.type, "@" + fullMethodName, args);
+
+        // Jeśli nie void, wrzuć wynik na stos
+        if (func.type != VarType.VOID) {
+            stack.push(new Value("%" + (LLVMGenerator.reg - 1), func.type));
+        }
+    }
+
+    @Override
+    public void enterClassDeclaration(TODOLangParser.ClassDeclarationContext ctx) {
+        currentClassName = ctx.ID().getText();
+    }
+
+    @Override
+    public void enterClassMethod(TODOLangParser.ClassMethodContext ctx) {
+        scope.add(new HashMap<>());
+
+        // pobierz methodDeclaration
+        TODOLangParser.MethodDeclarationContext mctx = ctx.methodDeclaration();
+
+        // rozpoznaj nazwę metody
+        String methodName = mctx.ID(0).getText(); // u Ciebie tylko jeden ID: nazwa metody
+        String llvmName = "@" + currentClassName + "." + methodName;
+
+        // rozpoznaj typ zwracany
+        VarType returnType;
+        if      (mctx.INTEGER_TYPE() != null) returnType = VarType.INT;
+        else if (mctx.DOUBLE_TYPE()  != null) returnType = VarType.DOUBLE;
+        else if (mctx.FLOAT32_TYPE() != null) returnType = VarType.FLOAT32;
+        else if (mctx.BOOL_TYPE()    != null) returnType = VarType.BOOL;
+        else if (mctx.STRING_TYPE()  != null) returnType = VarType.STRING;
+        else if (mctx.VOID_TYPE()    != null) returnType = VarType.VOID;
+        else                                   returnType = VarType.VARIABLE;
+
+        // rejestracja funkcji
+        createFunctionEntry(llvmName, returnType, new ArrayList<>());
+        LLVMGenerator.defineFunc(llvmName, returnType);
+
+        // dodaj this
+        Value thisVal = new Value("%0", VarType.VARIABLE);
+        thisVal.structName = currentClassName;
+        addVariable("this", thisVal);
+        insideClassMethod = true;
+
+        stack.push(new Value(llvmName, VarType.VARIABLE));
+        typeStack.push(returnType);
+    }
+
+
+    @Override
+    public void exitMethodDeclaration(TODOLangParser.MethodDeclarationContext ctx) {
+        LLVMGenerator.endFunc();
+        // clean up
+        typeStack.pop();
+        scope.remove(scope.size() - 1);
+        insideClassMethod = false;
+    }
+
+    private VarType getTypeFromCtx(TODOLangParser.MethodDeclarationContext ctx) {
+        if      (ctx.INTEGER_TYPE() != null) return VarType.INT;
+        else if (ctx.DOUBLE_TYPE()  != null) return VarType.DOUBLE;
+        else if (ctx.FLOAT32_TYPE() != null) return VarType.FLOAT32;
+        else if (ctx.BOOL_TYPE()    != null) return VarType.BOOL;
+        else if (ctx.STRING_TYPE()  != null) return VarType.STRING;
+        else if (ctx.VOID_TYPE()    != null) return VarType.VOID;
+        else { // ID zwracający strukturę/klasę
+            return VarType.VARIABLE;
+        }
+    }
+
+    @Override
+    public void exitEveryRule(ParserRuleContext ctx) {
+        System.err.println(">> exit rule: " + TODOLangParser.ruleNames[ctx.getRuleIndex()]);
+    }
+
+
 
 //  END OF CLASS
 }

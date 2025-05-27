@@ -1,4 +1,4 @@
-struct Point {
+TODOstruct Point {
     TODOint x;
     TODOint y;
 };
