@@ -1,0 +1,15 @@
+TODOstruct Person {
+    TODOint age;
+    TODOint height;
+};
+
+TODOint main() {
+    Person p;
+    p.age = 10;
+    p.height = 20;
+
+    TODOprint p.age;
+    TODOprint p.height;
+
+    TODOreturn p.age;
+}

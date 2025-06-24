@@ -1,0 +1,13 @@
+TODOstruct Point {
+    TODOint x;
+    TODOint y;
+};
+
+TODOint main() {
+    Point p;
+    p.x = 5;
+    p.y = 10;
+    TODOint result = p.x + p.y;
+    TODOprint result;
+    TODOreturn result;
+}

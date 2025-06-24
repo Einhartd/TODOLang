@@ -1,0 +1,13 @@
+TODOstruct Pair {
+    TODOint left;
+    TODOint right;
+};
+
+TODOint main() {
+    Pair p;
+    p.left = 4;
+    p.right = 3;
+    p.left = 7;
+    TODOprint p.left;
+    TODOreturn p.left;
+}

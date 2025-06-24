@@ -1,0 +1,15 @@
+TODOstruct Data {
+    TODOint a;
+    TODOint b;
+    TODOint c;
+};
+
+TODOint main() {
+    Data d;
+    d.a = 1;
+    d.b = 1;
+    d.c = 1;
+    TODOint sum = d.a + d.b + d.c;
+    TODOprint sum;
+    TODOreturn sum;
+}

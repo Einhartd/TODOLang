@@ -1,0 +1,18 @@
+class Counter {
+    TODOint value;
+
+    TODOvoid increment() {
+        value = value + 1;
+    }
+
+    TODOvoid setToTen() {
+        value = 10;
+    }
+}
+
+TODOvoid main() {
+    Counter c = new Counter();
+    c.setToTen()
+    c.increment()
+    TODOprint(c.value);
+}

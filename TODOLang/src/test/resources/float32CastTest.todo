@@ -1,0 +1,7 @@
+TODOint main() {
+TODOdouble x = 5.0;
+TODOfloat32 y = 1.0f;
+y = (TODOfloat32)x;
+TODOprint y;
+TODOreturn 0;
+}
