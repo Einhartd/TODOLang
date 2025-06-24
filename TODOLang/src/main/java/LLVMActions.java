@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Stack;
 import java.util.ArrayList;
 
-// enum for storing types of variables and variables itself
+// Enumeration for storing variable types and their values
 enum VarType{
     INT,
     DOUBLE,
@@ -20,24 +20,24 @@ enum VarType{
     VOID
 }
 
-// class used for storing
+// Class for storing variable information including name, type, and array length
 class Value{
-    // value or name of variable
+    // The name of the variable or the value itself if it's a literal
     public String name;
-    //  type of value
+    // The data type of the value
     public VarType type;
-    //  length of array, -1 if not an array
+    // Length of the array (-1 if not an array)
     public int length;
     //  init
     public Value(String name, VarType type){
         this.name = name;
         this.type = type;
-        this.length = -1;   //  This means variable is not an array
+        this.length = -1;   // -1 indicates this is not an array
     }
 
     public String structName = null;
 
-    //  init with length
+    // Constructor for array variables
     public Value(String name, VarType type, int length){
         this.name = name;
         this.type = type;
@@ -46,9 +46,9 @@ class Value{
 }
 
 class functionValue{
-    // type of function
+    // Return type of the function
     public VarType type;
-    // List of args (list of types)
+    // List of parameter types for the function
     public List<VarType> args;
     //  init
     public functionValue(VarType type, List<VarType> args){
@@ -59,48 +59,47 @@ class functionValue{
 
 public class LLVMActions extends TODOLangBaseListener implements ParseTreeListener {
 
-    // Definicje klas: nazwa → lista typów pól
+    // Class definitions: class name → list of field types
     HashMap<String, List<VarType>> classFieldTypes = new HashMap<>();
     HashMap<String, List<String>> classFieldNames = new HashMap<>();
 
-    // Definicje metod klas: "ClassName.method" → functionValue
+    // Class method definitions: "ClassName.method" → functionValue
     HashMap<String, functionValue> classMethods = new HashMap<>();
 
     String currentClassName = null;
     boolean insideClassMethod = false;
 
-    // Mapa przechowująca definicje struktur (nazwa -> lista typów pól)
+    // Map storing structure definitions (name -> list of field types)
     HashMap<String, List<VarType>> structDefs = new HashMap<>();
     HashMap<String, List<String>> structFieldNames = new HashMap<>();
 
-    //  Handles scopes
+    // List of scopes, each represented as a map of variable names to their values
     List<HashMap<String, Value>> scope = new ArrayList<>();
 
-    //  Stack for values
+    // Stack for storing values during evaluation
     Stack<Value> stack = new Stack<>();
-    //  Stack for types
+    // Stack for storing types during parsing
     Stack<VarType> typeStack = new Stack<>();
 
-    //  Hashmap for declared functions (key is name of function, value is functionValue
+    // Map of declared functions with their return types and parameter types
     HashMap<String, functionValue> functions = new HashMap<>();
 
 
-    //  VARIABLES HANDLING (REFACTOR)
+    // ===== VARIABLE HANDLING =====
 
     public void addVariable(String name, Value value) {
-        //  Add variable to the last hashmap in scope
+        // Adds a new variable to the current scope
         scope.get(scope.size() - 1).put(name, value);
     }
 
-    //  Helper method to check variable register
+    // Gets the register containing the variable's value
     public String getVarRegister(String varName) {
         //  Check if variable was declared before
         if (variableExists(varName)) {
             //  Go through scopes and get register
             for (int i = scope.size() - 1; i >= 0; i--) {
                 if (scope.get(i).containsKey(varName)) {
-                    String reg = scope.get(i).get(varName).name;
-                    return reg;
+                    return scope.get(i).get(varName).name;
                 }
             }
         }else {
@@ -110,15 +109,14 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
         return "null";
     }
 
-    //  Helper method to get variable type
-    public VarType getVarType(String varName) { // TODO
+    // Gets the type of a variable by its name
+    public VarType getVarType(String varName) {
         //  Check if variable was declared before
         if (variableExists(varName)) {
             //  Go through scopes and get type
             for (int i = scope.size() - 1; i >= 0; i--) {
                 if (scope.get(i).containsKey(varName)) {
-                    VarType type = scope.get(i).get(varName).type;
-                    return type;
+                    return scope.get(i).get(varName).type;
                 }
             }
         }else {
@@ -170,7 +168,7 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
     public int getStructFieldIndex(String structName, String fieldName) {
         // najpierw szukamy w "czysto-strukturalnych" definicjach...
         List<String> fields = structFieldNames.get(structName);
-        // ...jeśli nie ma, to sprawdzamy definicje klas
+        // If not found, check class definitions
         if (fields == null && classFieldNames.containsKey(structName)) {
             fields = classFieldNames.get(structName);
         }
@@ -251,8 +249,8 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
 
     public VarType getFunctionType(String functionName) { return functions.get(functionName).type; }
 
-    //  ARRAY HANDLING
-    //  Adds values to list (for array)
+    // ===== ARRAY HANDLING =====
+    // Populates array arguments with values from the stack, checking types
     public void populateArrayArgs(ArrayList<String> arrayArgs, VarType declaredType, TODOLangParser.DeclarationContext ctx, Stack<Value> currentStack) {
         while (!currentStack.isEmpty()) {
             Value value = currentStack.pop();
@@ -270,8 +268,7 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
             //  Go through scopes and get register
             for (int i = scope.size() - 1; i >= 0; i--) {
                 if (scope.get(i).containsKey(varName)) {
-                    int arrLength = scope.get(i).get(varName).length;
-                    return arrLength;
+                    return scope.get(i).get(varName).length;
                 }
             }
         }else {
@@ -286,20 +283,21 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
         LLVMGenerator.loadVariable("%" + (LLVMGenerator.reg - 1), type);
     }
 
-    //  END OF ARRAY HANDLING
+    // ===== END OF ARRAY HANDLING =====
 
-    //  OVERRIDES
+    // ===== OVERRIDDEN METHODS =====
+    // These methods override the base class methods to implement custom behavior
 
     @Override
     public void enterProgram(TODOLangParser.ProgramContext ctx) {
-        //  Create global scope
-        scope.add(new HashMap<String, Value>());
+        // Initialize the global scope when entering the program
+        scope.add(new HashMap<>());
     }
 
     @Override
     public void exitProgram(TODOLangParser.ProgramContext ctx) {
         System.err.println(">> [DEBUG] KONIEC PROGRAMU – liczba statementów: " + ctx.statement().size());
-        //  End global scope
+        // Clean up the global scope when exiting the program
         if (!scope.isEmpty()) {
             scope.remove(scope.size() - 1);
         }
@@ -309,8 +307,8 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
 
     @Override
     public void enterBlock(TODOLangParser.BlockContext ctx) {
-        //  Create local scope
-        scope.add(new HashMap<String, Value>());
+        // Create a new local scope when entering a block
+        scope.add(new HashMap<>());
     }
 
     @Override
@@ -321,13 +319,13 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
         }
     }
 
-    //  Handles errors
+    // Helper method to handle and report errors
     void error(int line, String msg){
         System.err.println("Error, line"+line+", "+msg);
         System.exit(1);
     }
 
-    // Pushes detected type of variable to the typeStack for later use.
+    // Processes type declarations and pushes them to the type stack
     @Override
     public void exitType(TODOLangParser.TypeContext ctx){
         if (ctx.INTEGER_TYPE() != null){
@@ -444,7 +442,7 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
             LLVMGenerator.getPointerToStructField(structVar.name, structVar.structName, fieldIndex);
             String ptr = "%" + (LLVMGenerator.reg - 1);
 
-            // Jeśli przypisujemy zmienną, załaduj jej wartość
+            // If assigning a variable, load its value
             if (value.type == VarType.VARIABLE) {
                 String valueReg = loadValue(value);  // To wykona load
                 LLVMGenerator.assignVal(ptr, valueReg, fieldType);
@@ -587,9 +585,8 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
                     } else {
                         addVariable(variableName, new Value("@" + variableName, declaredType));
                         String defaultValue = switch (declaredType) {
-                            case INT -> "0";
+                            case INT, BOOL -> "0";
                             case DOUBLE -> "0.0";
-                            case BOOL -> "0";
                             default -> throw new IllegalStateException("Unknown type: " + declaredType);
                         };
                         LLVMGenerator.declareGlobalVariable("@" + variableName, declaredType, defaultValue);
@@ -643,7 +640,7 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
                 } else {
                     if (declaredType == VarType.STRING){
                         int length = 0;
-                        String literal = "";
+                        String literal;
 
                         LLVMGenerator.declareString();
                         String register = "%" + (LLVMGenerator.reg - 1);
@@ -832,7 +829,7 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
             LLVMGenerator.getPointerToStructField(structVar.name, structVar.structName, fieldIndex);
             String ptr = "%" + (LLVMGenerator.reg - 1);
 
-            //  ➡️ bezpośrednio printfVal(ptr, type), on zrobi load ptr
+            // Directly call printfVal(ptr, type) - it will handle loading the pointer
             LLVMGenerator.printfVal(ptr, fieldType);
             return;
         }
@@ -1152,7 +1149,7 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
         switch (type) {
             case "i32" -> LLVMGenerator.cmpI32(operator.name, reg1, reg2);
             case "double" -> LLVMGenerator.cmpDouble(operator.name, reg1, reg2);
-            case "float" -> LLVMGenerator.cmpFloat(operator.name, reg1, reg2);
+            case "float" -> LLVMGenerator.cmpFloat32(operator.name, reg1, reg2);
         }
         stack.push(new Value("%" + (LLVMGenerator.reg - 1), VarType.BOOL));
     }
@@ -1232,7 +1229,7 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
         //  Push counter to stack
         stack.push(new Value("%"+(LLVMGenerator.reg-1), VarType.INT));
         //  Add breaker to loop condition
-        LLVMGenerator.breakSectionLoop("loop_condition");
+        LLVMGenerator.breakSectionLoop();
     }
 
     @Override
@@ -1381,7 +1378,7 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
     @Override
     public void enterFunctionDeclaration(TODOLangParser.FunctionDeclarationContext ctx) {
         //  **Init new scope
-        scope.add(new HashMap<String, Value>());
+        scope.add(new HashMap<>());
 
         //  Get type of function and id and add @
         VarType funcType = VarType.UNKNOWN;
@@ -1435,32 +1432,6 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
         }
     }
 
-
-    private Value makeParam(TODOLangParser.TypeContext tc, String paramName) {
-        VarType t;
-        if      (tc.INTEGER_TYPE() != null)  t = VarType.INT;
-        else if (tc.DOUBLE_TYPE()  != null)  t = VarType.DOUBLE;
-        else if (tc.BOOL_TYPE()    != null)  t = VarType.BOOL;
-        else if (tc.FLOAT32_TYPE() != null)  t = VarType.FLOAT32;
-        else if (tc.STRING_TYPE()  != null)  t = VarType.STRING;
-        else if (tc.ID() != null && structDefs.containsKey(tc.ID().getText())) {
-            t = VarType.VARIABLE;
-        } else {
-            error(tc.getStart().getLine(), "Unknown type: " + tc.getText());
-            return null;
-        }
-
-        String reg = "%" + LLVMGenerator.reg++;
-        Value val = new Value(reg, t);
-
-        if (t == VarType.VARIABLE) {
-            val.structName = tc.ID().getText();
-        }
-
-        // dodaj do scope
-        scope.get(scope.size() - 1).put(paramName, val);
-        return val;
-    }
 
     @Override
     public void exitParameter(TODOLangParser.ParameterContext ctx){
@@ -1707,7 +1678,7 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
             if (member instanceof TODOLangParser.ClassFieldContext fieldCtx) {
                 // pola klasy
                 String fieldName = fieldCtx.ID().getText();
-                VarType type = VarType.UNKNOWN;
+                VarType type;
                 TODOLangParser.TypeContext tc = fieldCtx.type();
                 if      (tc.INTEGER_TYPE() != null) type = VarType.INT;
                 else if (tc.DOUBLE_TYPE()  != null) type = VarType.DOUBLE;
@@ -1727,12 +1698,12 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
                 String methodName = m.ID(0).getText(); // bo tylko jedno ID — nazwa
                 String fullMethodName = className + "." + methodName;
 
-                // typy argumentów
+                // Argument types
                 List<VarType> argTypes = new ArrayList<>();
                 if (m.parameterList() != null) {
                     for (var param : m.parameterList().parameter()) {
                         TODOLangParser.TypeContext tctx = param.typeSpecifier().type();
-                        VarType argType = VarType.UNKNOWN;
+                        VarType argType;
                         if      (tctx.INTEGER_TYPE() != null) argType = VarType.INT;
                         else if (tctx.DOUBLE_TYPE()  != null) argType = VarType.DOUBLE;
                         else if (tctx.BOOL_TYPE()    != null) argType = VarType.BOOL;
@@ -1744,7 +1715,7 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
                 }
 
                 // typ zwracany
-                VarType returnType = VarType.VOID;
+                VarType returnType;
                 if      (m.INTEGER_TYPE() != null) returnType = VarType.INT;
                 else if (m.DOUBLE_TYPE()  != null) returnType = VarType.DOUBLE;
                 else if (m.BOOL_TYPE()    != null) returnType = VarType.BOOL;
@@ -1779,16 +1750,15 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
             return;
         }
 
-        List<VarType> fieldTypes = classFieldTypes.get(className);
+        classFieldTypes.get(className);
 
-        // Obliczamy rozmiar klasy: liczba pól
-        int fieldCount = fieldTypes.size();
+        // Calculate class size: number of fields
 
-        // Generujemy allocę w LLVM
+        // Generate allocation in LLVM
         LLVMGenerator.declareStructVariable(className);  // analogicznie jak dla struktur
         String register = "%" + (LLVMGenerator.reg - 1);
 
-        // Tworzymy i zapisujemy zmienną
+        // Create and store the variable
         Value v = new Value(register, VarType.VARIABLE);
         v.structName = className;
         addVariable(varName, v);
@@ -1814,11 +1784,11 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
         int fieldIndex = getStructFieldIndex(object.structName, fieldName);
         VarType fieldType = classFieldTypes.get(object.structName).get(fieldIndex);
 
-        // Wygeneruj dostęp do pola
+        // Generate field access
         LLVMGenerator.getPointerToStructField(object.name, object.structName, fieldIndex);
         LLVMGenerator.loadVariable("%" + (LLVMGenerator.reg - 1), fieldType);
 
-        // Wrzuć na stos wartość
+        // Push the value onto the stack
         stack.push(new Value("%" + (LLVMGenerator.reg - 1), fieldType));
     }
 
@@ -1845,7 +1815,7 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
         List<VarType> expectedArgTypes = func.args;
         List<Value> args = new ArrayList<>();
 
-        // Załaduj argumenty ze stosu
+        // Load arguments from the stack
         if (ctx.argumentList() != null) {
             for (int i = expectedArgTypes.size() - 1; i >= 0; i--) {
                 Value arg = stack.pop();
@@ -1859,12 +1829,12 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
             }
         }
 
-        // (opcjonalnie) dodaj `this` jako pierwszy argument (jeśli metody klasy go wymagają)
-        // args.add(0, object); // jeśli implementujesz this → wtedy metoda musi mieć typ `ptr` jako pierwszy argument
+        // (Optionally) add `this` as the first argument (if class methods require it)
+        // args.add(0, object); // If implementing 'this' → then the method must have `ptr` as the first argument type
 
         LLVMGenerator.callFunction(func.type, "@" + fullMethodName, args);
 
-        // Jeśli nie void, wrzuć wynik na stos
+        // If not void, push the result onto the stack
         if (func.type != VarType.VOID) {
             stack.push(new Value("%" + (LLVMGenerator.reg - 1), func.type));
         }
@@ -1882,7 +1852,7 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
         // pobierz methodDeclaration
         TODOLangParser.MethodDeclarationContext mctx = ctx.methodDeclaration();
 
-        // rozpoznaj nazwę metody
+        // Identify the method name
         String methodName = mctx.ID(0).getText(); // u Ciebie tylko jeden ID: nazwa metody
         String llvmName = "@" + currentClassName + "." + methodName;
 
@@ -1918,18 +1888,6 @@ public class LLVMActions extends TODOLangBaseListener implements ParseTreeListen
         typeStack.pop();
         scope.remove(scope.size() - 1);
         insideClassMethod = false;
-    }
-
-    private VarType getTypeFromCtx(TODOLangParser.MethodDeclarationContext ctx) {
-        if      (ctx.INTEGER_TYPE() != null) return VarType.INT;
-        else if (ctx.DOUBLE_TYPE()  != null) return VarType.DOUBLE;
-        else if (ctx.FLOAT32_TYPE() != null) return VarType.FLOAT32;
-        else if (ctx.BOOL_TYPE()    != null) return VarType.BOOL;
-        else if (ctx.STRING_TYPE()  != null) return VarType.STRING;
-        else if (ctx.VOID_TYPE()    != null) return VarType.VOID;
-        else { // ID zwracający strukturę/klasę
-            return VarType.VARIABLE;
-        }
     }
 
     @Override
