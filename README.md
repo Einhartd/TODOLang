@@ -2,7 +2,7 @@
 
 A compiled programming language with ANTLR-based frontend and LLVM backend.
 
-> **⚠️ Note**: This is an experimental language implementation developed for educational purposes. The language is not production-ready and may contain bugs, incomplete features, and limitations. Use at your own discretion.
+Built from scratch to explore compiler design, ANTLR4 grammar engineering, semantic analysis, and LLVM IR code generation.
 
 ## Overview
 
